@@ -1,0 +1,2858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Nexus - 跨平台 AI 协作中枢</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico?v=3">
+<link rel="icon" type="image/png" href="/logo.png?v=3">
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<script>
+if (!window.Vue) {
+  document.write('<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"><\/script>');
+}
+</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body, #app { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body {
+  background-color: #070b14;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(99, 102, 241, 0.14), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(16, 185, 129, 0.08), transparent 55%);
+  color: #e2e8f0;
+  overflow: hidden;
+}
+.glass-sidebar {
+  background: linear-gradient(180deg, rgba(13, 19, 34, 0.96) 0%, rgba(9, 13, 24, 0.98) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+.glass-card {
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 24px -4px rgba(0, 0, 0, 0.35), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+}
+.glass-card-hover { transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+.glass-card-hover:hover {
+  border-color: rgba(129, 140, 248, 0.32);
+  box-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.38); }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+.toast-enter-active, .toast-leave-active { transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.toast-enter-from { opacity: 0; transform: translateX(60px) scale(0.96); }
+.toast-leave-to { opacity: 0; transform: translateX(60px) scale(0.96); }
+.modal-enter-active, .modal-leave-active { transition: all 0.2s ease; }
+.modal-enter-from, .modal-leave-to { opacity: 0; }
+.modal-enter-from .modal-content, .modal-leave-to .modal-content { transform: scale(0.96) translateY(8px); }
+.modal-content { transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+pre.prompt-block { white-space: pre-wrap; word-break: break-word; font-family: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', ui-monospace, monospace; }
+</style>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        navy: { 950: '#070b14', 900: '#0b1120', 800: '#111827', 700: '#1f2937', 600: '#374151', 500: '#64748b', 400: '#94a3b8', 300: '#cbd5e1' },
+        accent: '#6366f1',
+        'accent-light': '#818cf8',
+        'accent-dark': '#4f46e5',
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<div id="app-boot-err" style="display:none;padding:24px;color:#fecaca;background:#450a0a;font-family:monospace;white-space:pre-wrap;"></div>
+<div id="app">
+  <!-- Toast Notifications -->
+  <div class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none">
+    <transition-group name="toast">
+      <div v-for="toast in toasts" :key="toast.id"
+           :class="['pointer-events-auto px-4 py-3 rounded-xl shadow-2xl border backdrop-blur-md text-sm font-medium flex items-center gap-2.5 min-w-[260px]',
+                     toast.type === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100' : 'bg-red-950/90 border-red-500/40 text-red-100']">
+        <span>{{ toast.type === 'success' ? '✅' : '❌' }}</span>
+        <span>{{ toast.message }}</span>
+      </div>
+    </transition-group>
+  </div>
+
+  <div class="flex h-full">
+    <!-- Sidebar -->
+    <aside v-show="!sidebarCollapsed" class="w-64 flex-shrink-0 flex flex-col h-full glass-sidebar transition-all">
+      <!-- Logo -->
+      <div class="px-5 py-4 border-b border-white/[0.07]">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <img src="/logo.png?v=3" alt="AI Nexus" class="w-9 h-9 rounded-xl shadow-lg shadow-indigo-500/25 flex-shrink-0 object-cover" />
+            <div>
+              <h1 class="text-base font-bold tracking-tight text-white leading-tight">AI Nexus</h1>
+              <p class="text-[11px] text-slate-400 leading-tight">跨平台 AI 协作中枢</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">v0.3</span>
+        </div>
+      </div>
+
+      <!-- Project List -->
+      <div class="flex-1 overflow-y-auto p-3">
+        <div class="text-xs uppercase tracking-wider text-indigo-400 mb-2 px-2 font-semibold">项目列表</div>
+        <div v-if="loadingProjects" class="text-center py-4 text-indigo-300 text-sm">加载中...</div>
+        <div v-else-if="projects.length === 0" class="text-center py-4 text-indigo-300/60 text-sm">暂无项目</div>
+        <div v-for="p in projects" :key="p.id"
+             @click="selectProject(p.id)"
+             :class="['px-3 py-2.5 rounded-lg cursor-pointer mb-1 text-sm transition-all duration-200 flex items-center justify-between group',
+                       selectedProjectId === p.id ? 'bg-white/15 text-white shadow-md' : 'text-indigo-200 hover:bg-white/8 hover:text-white']">
+          <span class="truncate">{{ p.name }}</span>
+          <button @click.stop="deleteProject(p.id)" class="opacity-0 group-hover:opacity-100 text-indigo-400 hover:text-red-400 transition-all text-xs" title="删除">🗑️</button>
+        </div>
+      </div>
+
+      <!-- Add Project -->
+      <div class="p-3 border-t border-white/10 flex flex-col gap-2">
+        <button @click="showNewProjectModal = true"
+                class="w-full px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-indigo-200 text-sm font-medium transition-all flex items-center justify-center gap-2">
+          ➕ 新建项目
+        </button>
+        <button @click="openDiscover"
+                class="w-full px-3 py-2 rounded-lg bg-indigo-500/30 hover:bg-indigo-500/40 text-indigo-100 text-xs font-medium transition-all flex items-center justify-center gap-1.5">
+          📥 从本机导入真实项目
+        </button>
+      </div>
+
+      <!-- Platform Status -->
+      <div class="p-3 border-t border-white/10">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-xs uppercase tracking-wider text-indigo-400 font-semibold">AI 应用端 ({{ enabledPlatforms.length }})</span>
+          <button @click="openPlatformManager('catalog')" class="text-[11px] text-indigo-300 hover:text-white transition-colors" title="添加或管理 AI 应用端">＋ 添加</button>
+        </div>
+        <div class="max-h-40 overflow-y-auto pr-1 space-y-0.5">
+          <div v-for="plat in enabledPlatforms" :key="plat.id"
+               @click="openPlatformManager('installed')"
+               class="flex items-center justify-between gap-2 px-1.5 py-1.5 rounded-md text-xs text-indigo-200 hover:bg-white/10 cursor-pointer transition-colors"
+               :title="plat.strength_note || (plat.capabilities || []).join(' · ')">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full flex-shrink-0" :style="{ backgroundColor: plat.color }"></span>
+              <span class="flex-shrink-0">{{ plat.icon || '🤖' }}</span>
+              <span class="truncate">{{ plat.name }}</span>
+            </div>
+            <span v-if="plat.mcp_support" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 flex-shrink-0">MCP</span>
+          </div>
+          <div v-if="enabledPlatforms.length === 0" class="text-xs text-indigo-300/50 px-1 py-1">暂无已启用应用端</div>
+        </div>
+        <button @click="openPlatformManager('installed')" class="w-full mt-2.5 px-3 py-2 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 text-indigo-100 text-xs font-medium transition-all">
+          🧩 管理 / 添加 AI 应用端
+        </button>
+        <button @click="openInstall" class="w-full mt-2 px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs font-medium transition-all">
+          🔌 一键接入各平台 (MCP)
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden">
+      <!-- Welcome Screen -->
+      <div v-if="!selectedProjectId" class="flex-1 flex items-center justify-center p-6 overflow-y-auto">
+        <div class="text-center max-w-2xl w-full">
+          <img src="/logo.png?v=3" alt="AI Nexus" class="w-16 h-16 mx-auto mb-4 rounded-2xl shadow-2xl shadow-indigo-500/30" />
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-medium mb-5">
+            <span>✨ 开源本地优先 · MCP 原生驱动 · 不锁死任何平台</span>
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-bold mb-3 bg-gradient-to-r from-white via-indigo-100 to-cyan-200 bg-clip-text text-transparent">
+            把你的所有 AI 拧成一支超级战队
+          </h2>
+          <p class="text-slate-400 mb-6 text-sm sm:text-base leading-relaxed max-w-xl mx-auto">
+            跨平台共享项目记忆、任务看板与交接流水——盘活所有 AI 平台额度，让每个 AI 只干自己最擅长的活。
+          </p>
+
+          <!-- Ecosystem Pill Cloud -->
+          <div class="flex flex-wrap items-center justify-center gap-2 mb-7">
+            <span v-for="plat in enabledPlatforms.slice(0, 10)" :key="plat.id"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full glass-card text-xs text-slate-200">
+              <span>{{ plat.icon || '🤖' }}</span>
+              <span>{{ plat.name }}</span>
+              <span v-if="plat.mcp_support" class="w-1.5 h-1.5 rounded-full bg-emerald-400" title="支持 MCP"></span>
+            </span>
+            <button @click="openPlatformManager('catalog')"
+                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-xs text-indigo-200 transition-all">
+              ＋ 更多 18+ 应用端
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-sm mb-7">
+            <div class="glass-card rounded-2xl p-4">
+              <div class="text-xl mb-1.5">🧠</div>
+              <div class="font-semibold text-white">共享记忆 + 一键回滚</div>
+              <div class="text-slate-400 text-xs mt-1 leading-relaxed">所有平台读写同一份架构契约，误改随时回滚</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <div class="text-xl mb-1.5">🔄</div>
+              <div class="font-semibold text-white">MCP 直连 + 智能交接</div>
+              <div class="text-slate-400 text-xs mt-1 leading-relaxed">IDE/CLI 走 MCP，豆包/Kimi 一键生成交接 Prompt</div>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <div class="text-xl mb-1.5">🧩</div>
+              <div class="font-semibold text-white">开放生态不锁死</div>
+              <div class="text-slate-400 text-xs mt-1 leading-relaxed">内置 18+ 主流端，任意新工具 3 秒自定义接入</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button @click="showNewProjectModal = true"
+                    class="px-6 py-2.5 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-indigo-500/25 transition-all">
+              ➕ 创建第一个项目
+            </button>
+            <button @click="openDiscover"
+                    class="px-5 py-2.5 bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-slate-100 rounded-xl font-medium text-sm transition-all">
+              📥 从本机导入项目
+            </button>
+            <button @click="openInstall"
+                    class="px-5 py-2.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 rounded-xl font-medium text-sm transition-all">
+              🔌 一键接入 MCP
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Project Content -->
+      <template v-else>
+        <!-- Top Bar + Tab Navigation -->
+        <div class="border-b border-white/[0.07] bg-navy-900/70 backdrop-blur-md px-6 pt-3">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button @click="sidebarCollapsed = !sidebarCollapsed"
+                      class="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] text-slate-300 text-xs border border-white/[0.08] transition-all"
+                      :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'">
+                {{ sidebarCollapsed ? '☰' : '◧' }}
+              </button>
+              <h2 v-if="!editingProjectName" @click="startEditName"
+                  class="text-lg font-bold text-white cursor-pointer hover:text-accent-light transition-colors truncate"
+                  title="点击重命名项目">{{ currentProject.name }}</h2>
+              <input v-else v-model="editNameValue" @blur="saveProjectName" @keyup.enter="saveProjectName"
+                     class="text-lg font-bold text-white bg-navy-800 border border-accent rounded px-2 py-0.5 outline-none" ref="nameInput" />
+              <span v-if="currentProject.workspace_path"
+                    class="hidden sm:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 max-w-[260px] truncate"
+                    :title="currentProject.workspace_path">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>已同步工作区
+              </span>
+              <span v-else class="hidden sm:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                未绑定目录
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button @click="copyBriefing" class="px-2.5 py-1.5 text-xs rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/[0.08] transition-all">
+                📋 复制简报
+              </button>
+              <button @click="syncNow" :disabled="!currentProject.workspace_path"
+                      class="px-2.5 py-1.5 text-xs rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/25 transition-all disabled:opacity-35 disabled:cursor-not-allowed">
+                🔄 同步目录
+              </button>
+              <button @click="openPlatformManager('catalog')" class="px-2.5 py-1.5 text-xs rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/30 transition-all">
+                🧩 应用端 ({{ enabledPlatforms.length }})
+              </button>
+            </div>
+          </div>
+          <nav class="flex gap-1 -mb-px overflow-x-auto">
+            <button v-for="tab in tabs" :key="tab.key"
+                    @click="activeTab = tab.key"
+                    :class="['px-3.5 py-2.5 text-xs sm:text-sm font-medium transition-all border-b-2 whitespace-nowrap flex items-center gap-1.5',
+                             activeTab === tab.key
+                               ? 'border-accent text-white'
+                               : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-white/20']">
+              <span>{{ tab.icon }}</span>
+              <span>{{ tab.label }}</span>
+              <span v-if="tabCount(tab.key) !== null"
+                    :class="['text-[10px] px-1.5 py-0.5 rounded-full font-mono',
+                             activeTab === tab.key ? 'bg-accent/25 text-indigo-200' : 'bg-white/[0.06] text-slate-400']">
+                {{ tabCount(tab.key) }}
+              </span>
+              <span v-if="tab.key === 'monitor' && hasRunningWorker" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="flex-1 overflow-y-auto p-6" ref="contentArea">
+          <!-- Overview Tab -->
+          <div v-if="activeTab === 'overview'">
+            <!-- Project Description -->
+            <div class="mb-5">
+              <p v-if="!editingProjectDesc" @click="startEditDesc"
+                 class="text-slate-400 cursor-pointer hover:text-slate-200 transition-colors text-sm leading-relaxed">
+                {{ currentProject.description || '点击添加项目背景描述...' }}
+              </p>
+              <textarea v-else v-model="editDescValue" @blur="saveProjectDesc" rows="2"
+                        class="w-full text-slate-200 bg-navy-900 border border-accent rounded-lg px-3 py-2 outline-none text-sm" ref="descInput"></textarea>
+            </div>
+
+            <!-- Stats Cards + Completion Progress Bar -->
+            <div class="glass-card rounded-2xl p-5 mb-6">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">整体任务进度</span>
+                <span class="text-sm font-bold font-mono text-emerald-400">{{ completionPercent }}%</span>
+              </div>
+              <div class="w-full h-2 bg-navy-900 rounded-full overflow-hidden mb-5 border border-white/[0.06]">
+                <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400 transition-all duration-500"
+                     :style="{ width: completionPercent + '%' }"></div>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="bg-navy-900/70 rounded-xl p-3.5 border border-white/[0.06]">
+                  <div class="text-2xl font-bold text-white font-mono">{{ projectTasks.length }}</div>
+                  <div class="text-slate-400 text-xs mt-1">📊 总任务</div>
+                </div>
+                <div class="bg-navy-900/70 rounded-xl p-3.5 border border-emerald-500/20">
+                  <div class="text-2xl font-bold text-emerald-400 font-mono">{{ projectTasks.filter(t => t.status === 'done').length }}</div>
+                  <div class="text-slate-400 text-xs mt-1">✅ 已完成</div>
+                </div>
+                <div class="bg-navy-900/70 rounded-xl p-3.5 border border-sky-500/20">
+                  <div class="text-2xl font-bold text-sky-400 font-mono">{{ projectTasks.filter(t => t.status === 'in_progress').length }}</div>
+                  <div class="text-slate-400 text-xs mt-1">🔄 进行中</div>
+                </div>
+                <div class="bg-navy-900/70 rounded-xl p-3.5 border border-white/[0.06]">
+                  <div class="text-2xl font-bold text-slate-300 font-mono">{{ projectTasks.filter(t => t.status === 'pending').length }}</div>
+                  <div class="text-slate-400 text-xs mt-1">⏳ 待处理</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 平台同步：让各平台知道这个项目 -->
+            <div class="glass-card rounded-2xl p-5 mb-6">
+              <div class="flex items-center justify-between mb-1">
+                <h3 class="text-sm font-semibold text-white">🔗 工作区自动同步（AGENTS.md / .cursor/rules / 简报）</h3>
+                <span class="text-[11px] text-slate-400">支持任意 MCP 客户端与网页端</span>
+              </div>
+              <p class="text-xs text-slate-400 mb-3">绑定本地代码目录后，任意平台打开该目录即可自动识别上下文与进度；无 MCP 的豆包 / Kimi / DeepSeek 可直接点右上角「📋 复制简报」。</p>
+              <div class="flex flex-col sm:flex-row gap-2 mb-3">
+                <input v-model="wsInput" placeholder="项目工作目录，例如 /path/to/my-project 或 D:\projects\my-app"
+                       class="flex-1 bg-navy-900/90 border border-white/10 text-sm text-white rounded-xl px-3.5 py-2 outline-none focus:border-accent" />
+                <button @click="saveWorkspace" class="px-4 py-2 text-sm rounded-xl bg-accent hover:bg-accent-dark text-white font-medium transition-all">保存并同步</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button @click="extractRealData" class="px-3 py-1.5 text-xs rounded-lg bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 border border-amber-500/25 font-medium transition-all">📥 从目录/文档提取上下文与任务</button>
+                <button @click="syncNow" :disabled="!currentProject.workspace_path"
+                        :class="['px-3 py-1.5 text-xs rounded-lg font-medium border transition-all', currentProject.workspace_path ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25 hover:bg-emerald-500/25' : 'bg-navy-800 text-slate-500 border-white/5 cursor-not-allowed']">🔄 立即刷新同步文件</button>
+                <button @click="copyBriefing" class="px-3 py-1.5 text-xs rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 hover:bg-indigo-500/25 font-medium transition-all">📋 复制项目简报（粘贴给豆包 / Kimi / DeepSeek）</button>
+              </div>
+              <div v-if="lastSync" class="mt-3 text-xs text-slate-300">
+                <div v-if="lastSync.error" class="text-red-400">❌ {{ lastSync.error }}</div>
+                <div v-else>✅ 已写入：<div v-for="f in lastSync.files" :key="f" class="break-all text-slate-400">· {{ f }}</div></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Recent Activity -->
+              <div class="bg-navy-800 rounded-xl border border-navy-700 p-4">
+                <h3 class="text-sm font-semibold text-white mb-3">📰 最近活动</h3>
+                <div v-if="recentActivity.length === 0" class="text-navy-400 text-sm py-4 text-center">暂无活动</div>
+                <div v-for="item in recentActivity" :key="item.id + item.type" class="flex items-start gap-3 py-2.5 border-b border-navy-700/50 last:border-0">
+                  <span class="text-sm mt-0.5">{{ item.icon }}</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-sm text-white truncate">{{ item.title }}</div>
+                    <div class="text-xs text-navy-400 mt-0.5">{{ formatTime(item.time) }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Platform Distribution -->
+              <div class="bg-navy-800 rounded-xl border border-navy-700 p-4">
+                <h3 class="text-sm font-semibold text-white mb-3">🏗️ 平台分布</h3>
+                <div v-if="platformDistribution.length === 0" class="text-navy-400 text-sm py-4 text-center">暂无数据</div>
+                <div v-for="pd in platformDistribution" :key="pd.platform" class="flex items-center gap-3 py-2">
+                  <span class="w-2 h-2 rounded-full flex-shrink-0" :style="{ backgroundColor: pd.color }"></span>
+                  <span class="text-sm text-white flex-1">{{ pd.platform }}</span>
+                  <div class="flex items-center gap-2">
+                    <div class="w-24 h-1.5 bg-navy-700 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-500" :style="{ width: pd.percent + '%', backgroundColor: pd.color }"></div>
+                    </div>
+                    <span class="text-xs text-navy-400 w-8 text-right">{{ pd.count }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tasks Tab -->
+          <div v-if="activeTab === 'tasks'">
+            <!-- Filter Bar -->
+            <div class="flex items-center gap-3 mb-5">
+              <select v-model="taskFilterPlatform" class="bg-navy-800 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+                <option value="">所有平台</option>
+                <option v-for="p in platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+              <select v-model="taskFilterPriority" class="bg-navy-800 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+                <option value="">所有优先级</option>
+                <option value="urgent">紧急</option>
+                <option value="high">高</option>
+                <option value="medium">中</option>
+                <option value="low">低</option>
+              </select>
+              <div class="flex-1"></div>
+              <button @click="openNewTaskModal" class="px-4 py-2 bg-accent hover:bg-accent-dark text-white text-sm rounded-lg font-medium transition-all">
+                ➕ 新建任务
+              </button>
+            </div>
+
+            <!-- Kanban Board (with Drag & Drop) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div v-for="col in kanbanColumns" :key="col.key"
+                   @dragover.prevent="dragOverCol = col.key"
+                   @dragleave="onDragLeaveCol(col.key)"
+                   @drop.prevent="onDropTask(col.key)"
+                   :class="['glass-card rounded-2xl p-3.5 transition-all',
+                            dragOverCol === col.key ? 'border-indigo-400 bg-indigo-500/10 ring-1 ring-indigo-400/40' : '']">
+                <div class="flex items-center gap-2 mb-3 px-1">
+                  <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: col.color }"></span>
+                  <span class="text-sm font-semibold text-white">{{ col.label }}</span>
+                  <span class="text-xs text-slate-400 ml-auto bg-white/[0.06] px-2 py-0.5 rounded-full font-mono">{{ filteredTasksByStatus(col.key).length }}</span>
+                </div>
+                <div class="space-y-2.5 min-h-[200px]">
+                  <div v-for="task in filteredTasksByStatus(col.key)" :key="task.id"
+                       draggable="true"
+                       @dragstart="onDragTaskStart(task)"
+                       @dragend="draggingTaskId = ''; dragOverCol = ''"
+                       @click="openEditTaskModal(task)"
+                       :class="['bg-navy-900/80 rounded-xl p-3.5 border border-white/[0.07] cursor-grab active:cursor-grabbing hover:border-indigo-400/50 transition-all group',
+                                draggingTaskId === task.id ? 'opacity-40 scale-95' : '']">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <span class="text-sm font-medium text-white group-hover:text-indigo-300 transition-colors leading-snug">{{ task.title }}</span>
+                      <span :class="['text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0', priorityClass(task.priority)]">{{ priorityLabel(task.priority) }}</span>
+                    </div>
+                    <p v-if="task.description" class="text-xs text-slate-400 mb-2.5 line-clamp-2">{{ task.description }}</p>
+                    <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.05]">
+                      <div v-if="task.assigned_platform" class="flex items-center gap-1.5 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :style="{ backgroundColor: getPlatformColor(task.assigned_platform) }"></span>
+                        <span class="text-[11px] text-slate-300 truncate">{{ getPlatformIcon(task.assigned_platform) }} {{ getPlatformName(task.assigned_platform) }}</span>
+                      </div>
+                      <span v-else class="text-[11px] text-slate-500">未分配</span>
+                      <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop>
+                        <button v-if="col.key !== 'pending'" @click="quickMoveTask(task, -1)"
+                                class="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/[0.16] text-[10px] text-slate-300" title="移至上一列">←</button>
+                        <button v-if="col.key !== 'done' && col.key !== 'blocked'" @click="quickMoveTask(task, 1)"
+                                class="px-1.5 py-0.5 rounded bg-indigo-500/25 hover:bg-indigo-500/40 text-[10px] text-indigo-200" title="推进到下一阶段">→</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Context Tab -->
+          <div v-if="activeTab === 'context'">
+            <div class="flex items-center gap-3 mb-5">
+              <div class="relative flex-1 max-w-xs">
+                <input v-model="contextSearch" placeholder="搜索上下文..." class="w-full bg-navy-800 border border-navy-700 text-sm text-white rounded-lg pl-9 pr-3 py-2 outline-none focus:border-accent" />
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400 text-sm">🔍</span>
+              </div>
+              <div class="flex-1"></div>
+              <button @click="showNewContextModal = true" class="px-4 py-2 bg-accent hover:bg-accent-dark text-white text-sm rounded-lg font-medium transition-all">
+                ➕ 添加上下文
+              </button>
+            </div>
+
+            <div v-if="filteredContexts.length === 0" class="text-center py-12 text-navy-400">
+              <div class="text-4xl mb-3">🧠</div>
+              <p>暂无上下文条目</p>
+            </div>
+            <div v-else class="space-y-2.5">
+              <div v-for="ctx in filteredContexts" :key="ctx.key" class="glass-card glass-card-hover rounded-xl p-4">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+                      <span class="text-sm font-semibold text-indigo-300">{{ ctx.key }}</span>
+                      <span v-if="ctx.source_platform" class="text-[10px] px-2 py-0.5 rounded-full border" :style="{ borderColor: getPlatformColor(ctx.source_platform), color: getPlatformColor(ctx.source_platform) }">{{ getPlatformIcon(ctx.source_platform) }} {{ getPlatformName(ctx.source_platform) }}</span>
+                    </div>
+                    <div class="text-sm text-slate-300 cursor-pointer whitespace-pre-wrap leading-relaxed" @click="ctx._expanded = !ctx._expanded">
+                      <template v-if="ctx._expanded || ctx.value.length <= 160">{{ ctx.value }}</template>
+                      <template v-else>{{ ctx.value.slice(0, 160) }}... <span class="text-accent-light text-xs font-medium">展开全文</span></template>
+                    </div>
+                    <div v-if="ctx.updated_at" class="text-xs text-slate-500 mt-2">更新于 {{ formatTime(ctx.updated_at) }}</div>
+                  </div>
+                  <div class="flex items-center gap-2 flex-shrink-0">
+                    <button @click.stop="copyPrompt(ctx.value)" class="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 text-xs transition-all" title="复制内容">📋</button>
+                    <button @click.stop="deleteContext(ctx.key)" class="px-2 py-1 rounded-md text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors text-xs" title="删除">🗑️</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Handoff Tab -->
+          <div v-if="activeTab === 'handoff'">
+            <!-- Create Handoff -->
+            <div class="bg-navy-800 rounded-xl border border-navy-700 p-5 mb-6">
+              <h3 class="text-base font-semibold text-white mb-4">🔄 创建交接</h3>
+              <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-start mb-4">
+                <div>
+                  <label class="text-xs text-slate-400 mb-1 block">从（来源平台）</label>
+                  <select v-model="handoffForm.from_platform" class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-xl px-3 py-2 outline-none focus:border-accent">
+                    <option value="">选择平台...</option>
+                    <option v-for="p in enabledPlatforms" :key="p.id" :value="p.id">{{ p.icon || '🤖' }} {{ p.name }}</option>
+                  </select>
+                  <p v-if="getPlatformStrength(handoffForm.from_platform)" class="text-[11px] text-slate-400 mt-1.5 px-1">💡 {{ getPlatformStrength(handoffForm.from_platform) }}</p>
+                </div>
+                <button type="button" @click="swapHandoffPlatforms"
+                        class="mt-6 px-2.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 text-xs transition-all self-start" title="交换来源与目标">⇄</button>
+                <div>
+                  <label class="text-xs text-slate-400 mb-1 block">到（目标平台）</label>
+                  <select v-model="handoffForm.to_platform" class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-xl px-3 py-2 outline-none focus:border-accent">
+                    <option value="">选择平台...</option>
+                    <option v-for="p in enabledPlatforms" :key="p.id" :value="p.id">{{ p.icon || '🤖' }} {{ p.name }}</option>
+                  </select>
+                  <p v-if="getPlatformStrength(handoffForm.to_platform)" class="text-[11px] text-emerald-300/90 mt-1.5 px-1">🎯 {{ getPlatformStrength(handoffForm.to_platform) }}</p>
+                </div>
+              </div>
+              <div class="mb-4">
+                <label class="text-xs text-navy-400 mb-1 block">任务描述</label>
+                <textarea v-model="handoffForm.task_description" rows="3" placeholder="描述需要交接的任务..."
+                          class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none"></textarea>
+              </div>
+              <div class="mb-4" v-if="projectContexts.length > 0">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs text-navy-400">包含上下文（不勾选则默认包含全部）</label>
+                  <div class="flex gap-2 text-[11px]">
+                    <button type="button" @click="handoffForm.context_keys = projectContexts.map(c => c.key)" class="text-accent hover:underline">全选</button>
+                    <button type="button" @click="handoffForm.context_keys = []" class="text-navy-400 hover:underline">清空</button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-1">
+                  <label v-for="ctx in projectContexts" :key="ctx.key"
+                         :class="['flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition-all',
+                                   handoffForm.context_keys.includes(ctx.key) ? 'bg-accent/20 border-accent text-accent' : 'bg-navy-900 border-navy-700 text-navy-300 hover:border-navy-600']">
+                    <input type="checkbox" :value="ctx.key" v-model="handoffForm.context_keys" class="hidden" />
+                    <span>{{ handoffForm.context_keys.includes(ctx.key) ? '☑️' : '⬜' }}</span>
+                    <span>{{ ctx.key }}</span>
+                  </label>
+                </div>
+              </div>
+              <button @click="createHandoff" :disabled="!handoffForm.from_platform || !handoffForm.to_platform || !handoffForm.task_description"
+                      :class="['px-5 py-2.5 rounded-lg text-sm font-medium transition-all',
+                               (!handoffForm.from_platform || !handoffForm.to_platform || !handoffForm.task_description)
+                                 ? 'bg-navy-700 text-navy-500 cursor-not-allowed'
+                                 : 'bg-accent hover:bg-accent-dark text-white']">
+                ✨ 生成交接提示词
+              </button>
+            </div>
+
+            <!-- Generated Prompt -->
+            <div v-if="generatedPrompt" class="bg-navy-800 rounded-xl border border-accent/30 p-5 mb-6">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-semibold text-white">📝 生成的交接提示词</h3>
+                <button @click="copyPrompt(generatedPrompt)" class="px-3 py-1.5 bg-accent/20 hover:bg-accent/30 text-accent text-xs rounded-lg font-medium transition-all">
+                  📋 复制到剪贴板
+                </button>
+              </div>
+              <pre class="prompt-block bg-navy-900 rounded-lg p-4 text-sm text-emerald-300 border border-navy-700 leading-relaxed max-h-96 overflow-y-auto">{{ generatedPrompt }}</pre>
+            </div>
+
+            <!-- Handoff History -->
+            <div>
+              <h3 class="text-base font-semibold text-white mb-3">📜 交接历史</h3>
+              <div v-if="projectHandoffs.length === 0" class="text-center py-8 text-navy-400">
+                <div class="text-3xl mb-2">🔄</div>
+                <p class="text-sm">暂无交接记录</p>
+              </div>
+              <div v-else class="space-y-2">
+                <div v-for="h in projectHandoffs" :key="h.id" class="bg-navy-800 rounded-lg border border-navy-700 p-4 hover:border-navy-600 transition-all">
+                  <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1.5 flex-1">
+                      <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: getPlatformColor(h.from_platform) }"></span>
+                      <span class="text-sm text-white">{{ getPlatformName(h.from_platform) }}</span>
+                      <span class="text-navy-500 mx-1">→</span>
+                      <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: getPlatformColor(h.to_platform) }"></span>
+                      <span class="text-sm text-white">{{ getPlatformName(h.to_platform) }}</span>
+                    </div>
+                    <span :class="['text-[10px] px-2 py-0.5 rounded-full font-medium', handoffStatusClass(h.status)]">{{ handoffStatusLabel(h.status) }}</span>
+                    <button @click="viewHandoffPrompt(h)" class="text-xs text-accent hover:text-accent-light transition-colors">查看提示词</button>
+                    <select v-model="h.status" @change="updateHandoffStatus(h)" class="bg-navy-900 border border-navy-700 text-xs text-white rounded px-2 py-1 outline-none">
+                      <option value="pending">待处理</option>
+                      <option value="accepted">已接收</option>
+                      <option value="in_progress">进行中</option>
+                      <option value="completed">已完成</option>
+                    </select>
+                  </div>
+                  <p class="text-xs text-navy-400 mt-2 truncate">{{ h.task_description }}</p>
+                  <div v-if="h.created_at" class="text-xs text-navy-500 mt-1">{{ formatTime(h.created_at) }}</div>
+                  <!-- Inline prompt viewer -->
+                  <div v-if="h._showPrompt && h._prompt" class="mt-3 relative">
+                    <div class="flex justify-end mb-1">
+                      <button @click="copyPrompt(h._prompt)" class="px-2 py-1 bg-accent/20 hover:bg-accent/30 text-accent text-[10px] rounded font-medium transition-all">📋 复制</button>
+                    </div>
+                    <pre class="prompt-block bg-navy-900 rounded-lg p-3 text-xs text-emerald-300 border border-navy-700 leading-relaxed max-h-60 overflow-y-auto">{{ h._prompt }}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Artifacts Tab -->
+          <div v-if="activeTab === 'artifacts'">
+            <div class="flex items-center gap-3 mb-5">
+              <div class="flex-1"></div>
+              <button @click="showNewArtifactModal = true" class="px-4 py-2 bg-accent hover:bg-accent-dark text-white text-sm rounded-lg font-medium transition-all">
+                ➕ 保存产物
+              </button>
+            </div>
+
+            <div v-if="projectArtifacts.length === 0" class="text-center py-12 text-navy-400">
+              <div class="text-4xl mb-3">📦</div>
+              <p>暂无产物</p>
+            </div>
+            <div v-else class="space-y-2.5">
+              <div v-for="art in projectArtifacts" :key="art.id"
+                   @click="art._expanded = !art._expanded"
+                   class="glass-card glass-card-hover rounded-xl p-4 cursor-pointer">
+                <div class="flex items-center gap-3">
+                  <span class="text-lg">{{ artifactTypeIcon(art.type) }}</span>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-medium text-white">{{ art.name }}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.07] text-slate-300">{{ art.type }}</span>
+                      <span v-if="art.source_platform" class="text-[10px] px-2 py-0.5 rounded-full border" :style="{ borderColor: getPlatformColor(art.source_platform), color: getPlatformColor(art.source_platform) }">{{ getPlatformIcon(art.source_platform) }} {{ getPlatformName(art.source_platform) }}</span>
+                    </div>
+                    <p v-if="!art._expanded" class="text-xs text-slate-400 mt-1 truncate">{{ art.content }}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-shrink-0" @click.stop>
+                    <button @click="copyPrompt(art.content)" class="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 text-xs transition-all" title="复制产物">📋</button>
+                    <button @click="downloadArtifact(art)" class="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 text-xs transition-all" title="下载文件">⬇️</button>
+                  </div>
+                </div>
+                <div v-if="art._expanded" class="mt-3">
+                  <pre class="bg-navy-900 rounded-lg p-3 text-xs text-slate-300 border border-white/[0.07] whitespace-pre-wrap max-h-80 overflow-y-auto font-mono">{{ art.content }}</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logs & Audit Tab -->
+          <div v-if="activeTab === 'logs'">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div class="flex gap-2">
+                <button @click="logSubTab = 'audit'"
+                        :class="['px-3.5 py-2 rounded-lg text-xs font-medium transition-all',
+                                 logSubTab === 'audit' ? 'bg-accent text-white' : 'bg-navy-800 text-navy-300 border border-navy-700 hover:border-navy-600']">
+                  🛡️ 操作审计流水 ({{ projectAuditLogs.length }})
+                </button>
+                <button @click="logSubTab = 'mcp'"
+                        :class="['px-3.5 py-2 rounded-lg text-xs font-medium transition-all',
+                                 logSubTab === 'mcp' ? 'bg-accent text-white' : 'bg-navy-800 text-navy-300 border border-navy-700 hover:border-navy-600']">
+                  🔌 MCP 调用监控账本 ({{ projectMcpCalls.length }})
+                </button>
+              </div>
+              <div class="flex gap-2">
+                <button @click="copyWorklog" class="px-3.5 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-medium transition-all">
+                  📋 复制《AI 协作日志.md》
+                </button>
+              </div>
+            </div>
+
+            <!-- Sub-view 1: Audit Logs -->
+            <div v-if="logSubTab === 'audit'">
+              <div v-if="projectAuditLogs.length === 0" class="text-center py-12 text-navy-400">
+                <div class="text-4xl mb-3">🛡️</div>
+                <p class="text-sm">暂无操作变更记录（后续所有增删改都会自动追加留痕）</p>
+              </div>
+              <div v-else class="space-y-2">
+                <div v-for="ev in projectAuditLogs" :key="ev.id" class="bg-navy-800 rounded-lg border border-navy-700 p-4">
+                  <div class="flex flex-wrap items-center gap-2 justify-between">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-xs font-mono text-navy-400">{{ ev.time_cn || formatTime(ev.timestamp) }}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-navy-700 text-indigo-300 font-mono">{{ ev.channel }}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full border"
+                            :style="{ borderColor: getPlatformColor(ev.actor), color: getPlatformColor(ev.actor) }">
+                        {{ getPlatformName(ev.actor) }}
+                      </span>
+                      <span class="text-sm text-white font-medium">{{ ev.summary }}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button v-if="ev.before && ['context.update','context.delete','task.update','task.delete'].includes(ev.action)"
+                              @click="restoreAudit(ev)"
+                              class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-medium transition-all">
+                        ⏪ 恢复修改前旧值
+                      </button>
+                      <button v-if="ev.before || ev.after"
+                              @click="ev._expanded = !ev._expanded"
+                              class="text-xs text-accent hover:underline">
+                        {{ ev._expanded ? '收起快照' : '查看前后快照' }}
+                      </button>
+                    </div>
+                  </div>
+                  <div v-if="ev._expanded" class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                    <div v-if="ev.before">
+                      <div class="text-[11px] text-amber-400 mb-1">修改前旧值 (before)</div>
+                      <pre class="bg-navy-900 rounded p-2.5 text-[11px] text-navy-300 border border-navy-700 whitespace-pre-wrap max-h-56 overflow-y-auto">{{ JSON.stringify(ev.before, null, 2) }}</pre>
+                    </div>
+                    <div v-if="ev.after">
+                      <div class="text-[11px] text-emerald-400 mb-1">修改后新值 (after)</div>
+                      <pre class="bg-navy-900 rounded p-2.5 text-[11px] text-navy-300 border border-navy-700 whitespace-pre-wrap max-h-56 overflow-y-auto">{{ JSON.stringify(ev.after, null, 2) }}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sub-view 2: MCP Call Ledger -->
+            <div v-else>
+              <div v-if="projectMcpCalls.length === 0" class="text-center py-12 text-navy-400">
+                <div class="text-4xl mb-3">🔌</div>
+                <p class="text-sm">暂无 MCP 调用记录（各平台调用工具读写或被宪章拦截均会实时记账）</p>
+              </div>
+              <div v-else class="space-y-2">
+                <div v-for="mc in projectMcpCalls" :key="mc.id"
+                     :class="['rounded-lg border p-3.5 text-xs',
+                              mc.ok ? 'bg-navy-800 border-navy-700' : 'bg-red-950/30 border-red-500/40']">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-navy-400">{{ mc.time_cn }}</span>
+                      <span :class="['px-2 py-0.5 rounded font-medium', mc.ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300']">
+                        {{ mc.ok ? '✅ 通过' : '🚫 拦截/失败' }}
+                      </span>
+                      <span class="font-mono text-white font-semibold">{{ mc.tool }}</span>
+                      <span class="px-2 py-0.5 rounded-full border text-[10px]"
+                            :style="{ borderColor: getPlatformColor(mc.actor), color: getPlatformColor(mc.actor) }">
+                        {{ getPlatformName(mc.actor) }}
+                      </span>
+                    </div>
+                    <span class="text-navy-500 font-mono">{{ mc.duration_ms }} ms</span>
+                  </div>
+                  <div v-if="mc.error" class="text-red-300 mt-1.5 font-medium">{{ mc.error }}</div>
+                  <div class="text-navy-400 mt-1 font-mono break-all">入参: {{ JSON.stringify(mc.args) }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Autopilot Monitor & On-the-Spot Inspector Tab -->
+          <div v-if="activeTab === 'monitor'">
+            <!-- 1. 四端引擎实时状态墙 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <div class="glass-card rounded-2xl border-indigo-500/35 p-4">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-sm font-bold text-white">🌌 Antigravity (MCP)</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium">在线</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">通过标准 MCP 协议实时读写共享上下文与任务看板</p>
+              </div>
+
+              <div :class="['glass-card rounded-2xl p-4 transition-all', activeRunByPlatform('codex') ? 'border-emerald-400 shadow-lg shadow-emerald-500/10' : '']">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-sm font-bold text-white">🤖 Codex CLI</span>
+                  <span v-if="activeRunByPlatform('codex')" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold animate-pulse">
+                    🔥 执行中 ({{ activeRunByPlatform('codex').duration_sec }}s)
+                  </span>
+                  <span v-else-if="runnersStatus.codex && runnersStatus.codex.logged_in" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                    🟢 CLI 就绪待命
+                  </span>
+                  <span v-else class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">未就绪</span>
+                </div>
+                <p class="text-xs text-slate-300 truncate mt-1">
+                  {{ activeRunByPlatform('codex') ? activeRunByPlatform('codex').current_activity : ((runnersStatus.codex && runnersStatus.codex.detail) || '检测中...') }}
+                </p>
+              </div>
+
+              <div :class="['glass-card rounded-2xl p-4 transition-all', activeRunByPlatform('cursor') ? 'border-teal-400 shadow-lg shadow-teal-500/10' : '']">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-sm font-bold text-white">🖱️ Cursor CLI</span>
+                  <span v-if="activeRunByPlatform('cursor')" class="text-[11px] px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 font-semibold animate-pulse">
+                    🔥 执行中 ({{ activeRunByPlatform('cursor').duration_sec }}s)
+                  </span>
+                  <span v-else-if="runnersStatus.cursor && runnersStatus.cursor.logged_in" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                    🟢 CLI 就绪待命
+                  </span>
+                  <button v-else @click="loginCursorCli" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500 hover:bg-amber-400 text-navy-900 font-semibold">
+                    🔑 一键登录授权 CLI
+                  </button>
+                </div>
+                <p class="text-xs text-navy-300 truncate mt-1">
+                  {{ activeRunByPlatform('cursor') ? activeRunByPlatform('cursor').current_activity : ((runnersStatus.cursor && runnersStatus.cursor.logged_in) ? runnersStatus.cursor.detail : '需点右上角完成一次性浏览器登录授权，即可后台静默直调') }}
+                </p>
+                <div v-if="cursorAuthUrl && !(runnersStatus.cursor && runnersStatus.cursor.logged_in)" class="mt-2 pt-2 border-t border-navy-700 text-xs">
+                  <a :href="cursorAuthUrl" target="_blank" class="text-amber-300 underline font-semibold hover:text-amber-200">
+                    👉 若浏览器拦截了弹窗，点此直接打开 Cursor 官方授权页
+                  </a>
+                </div>
+              </div>
+
+              <div :class="['bg-navy-800 rounded-xl border p-4 transition-all', activeRunByPlatform('claude') ? 'border-orange-400 shadow-lg shadow-orange-500/10' : 'border-navy-700']">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-sm font-bold text-white">🕵️ Claude Code</span>
+                  <span v-if="activeRunByPlatform('claude')" class="text-[11px] px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 font-semibold animate-pulse">
+                    🔥 执行中 ({{ activeRunByPlatform('claude').duration_sec }}s)
+                  </span>
+                  <span v-else-if="runnersStatus.claude && runnersStatus.claude.logged_in" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                    🟢 已就绪
+                  </span>
+                  <span v-else class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">未就绪</span>
+                </div>
+                <p class="text-xs text-navy-300 truncate mt-1">
+                  {{ activeRunByPlatform('claude') ? activeRunByPlatform('claude').current_activity : ((runnersStatus.claude && runnersStatus.claude.detail) || '检测中...') }}
+                </p>
+              </div>
+            </div>
+
+            <!-- 2. 当场独立黑盒核查台 (On-the-spot Verification) -->
+            <div class="bg-navy-800 rounded-xl border border-navy-700 p-4 mb-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-white">🔍 当场独立核查台（不经任何 AI 润色，本机直接运行真实检查）</h3>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button @click="triggerSpotCheck('git_status')" :disabled="spotChecking"
+                          class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-700 border border-navy-600 text-xs text-white font-medium">
+                    📂 Git 状态与改动
+                  </button>
+                  <button @click="triggerSpotCheck('python_tests')" :disabled="spotChecking"
+                          class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs text-emerald-200 font-medium">
+                    🧪 运行 Python 测试
+                  </button>
+                  <button @click="triggerSpotCheck('node_tests')" :disabled="spotChecking"
+                          class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-xs text-sky-200 font-medium">
+                    📦 运行 Node 测试
+                  </button>
+                  <button @click="triggerSpotCheck('project_tree')" :disabled="spotChecking"
+                          class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-xs text-indigo-200 font-medium">
+                    📁 工作区与同步文件检查
+                  </button>
+                </div>
+              </div>
+              <div v-if="spotChecking" class="text-xs text-amber-300 py-2 animate-pulse">⏳ 正在本机直接执行核查命令，请稍候...</div>
+              <div v-else-if="spotCheckResult" class="mt-2">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span :class="spotCheckResult.ok ? 'text-emerald-400 font-semibold' : 'text-red-400 font-semibold'">
+                    {{ spotCheckResult.ok ? '✅ 当场核查通过 (exit=0)' : '❌ 发现未通过项 (非0退出码)' }} — {{ spotCheckResult.check_kind }}
+                  </span>
+                  <span class="text-navy-400 font-mono">{{ spotCheckResult.checked_at }} · {{ spotCheckResult.duration_ms }} ms</span>
+                </div>
+                <pre class="bg-navy-900 rounded-lg p-3 text-xs font-mono text-navy-200 border border-navy-700 max-h-64 overflow-y-auto whitespace-pre-wrap">{{ spotCheckResult.output }}</pre>
+              </div>
+            </div>
+
+            <!-- 3. 实时执行黑匣子画面 + 侧边运行队列 + 手动派单折叠栏 -->
+            <div class="mb-4">
+              <button @click="showManualDispatch = !showManualDispatch" class="text-xs text-accent hover:underline">
+                {{ showManualDispatch ? '▼ 收起手动派单面板' : '▶ 展开手动派发底层 CLI 任务（Codex / Cursor CLI / Claude Code）' }}
+              </button>
+              <div v-if="showManualDispatch" class="bg-navy-800 rounded-xl border border-navy-700 p-4 mt-2">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+                  <select v-model="dispatchForm.platform" class="bg-navy-900 border border-navy-700 text-xs text-white rounded-lg px-3 py-2 outline-none">
+                    <option value="codex">底层拉起 Codex (codex exec)</option>
+                    <option value="cursor">底层拉起 Cursor CLI (agent -p)</option>
+                    <option value="claude">底层拉起 Claude Code (claude -p)</option>
+                  </select>
+                  <input v-model="dispatchForm.title" placeholder="任务简短标题（可选）" class="bg-navy-900 border border-navy-700 text-xs text-white rounded-lg px-3 py-2 outline-none" />
+                  <input v-model="dispatchForm.model" placeholder="指定模型（留空用默认，如 grok-4.7）" class="bg-navy-900 border border-navy-700 text-xs text-white rounded-lg px-3 py-2 outline-none" />
+                </div>
+                <textarea v-model="dispatchForm.prompt" rows="3" placeholder="输入要让该平台在共享工作区直接执行的指令..."
+                          class="w-full bg-navy-900 border border-navy-700 text-xs text-white rounded-lg px-3 py-2 outline-none mb-2 resize-none"></textarea>
+                <button @click="submitManualDispatch" :disabled="!dispatchForm.prompt"
+                        class="px-4 py-2 rounded-lg bg-accent hover:bg-accent-dark text-white text-xs font-medium disabled:opacity-40">
+                  🚀 立即后台无头拉起
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <!-- 左侧：任务执行队列 -->
+              <div class="bg-navy-800 rounded-xl border border-navy-700 p-4 flex flex-col max-h-[520px]">
+                <div class="text-xs font-semibold text-navy-300 mb-3 flex items-center justify-between">
+                  <span>📡 底层调度队列 ({{ projectRuns.length }})</span>
+                  <button @click="loadProjectRuns(selectedProjectId)" class="text-accent hover:underline">刷新</button>
+                </div>
+                <div v-if="projectRuns.length === 0" class="text-xs text-navy-400 py-10 text-center">
+                  暂无底层自动执行记录<br/>在反重力给我下达指令后，这里会实时跳出各端干活的画面
+                </div>
+                <div v-else class="space-y-2 overflow-y-auto flex-1 pr-1">
+                  <div v-for="r in projectRuns" :key="r.id"
+                       @click="selectRun(r.id)"
+                       :class="['p-3 rounded-lg border cursor-pointer transition-all text-xs',
+                                selectedRunId === r.id ? 'bg-accent/15 border-accent' : 'bg-navy-900 border-navy-700 hover:border-navy-600']">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-white truncate">{{ r.title }}</span>
+                      <span :class="['px-1.5 py-0.5 rounded text-[10px] flex-shrink-0 font-medium',
+                                     r.status === 'running' ? 'bg-amber-500/20 text-amber-300 animate-pulse' :
+                                     r.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' :
+                                     'bg-red-500/20 text-red-300']">
+                        {{ r.status === 'running' ? '🔥 运行中' : r.status === 'completed' ? '✅ 完成' : r.status === 'stopped' ? '⏹️ 已停' : '❌ 失败' }}
+                      </span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-navy-400 mt-1.5">
+                      <span>{{ getPlatformName(r.platform) }}</span>
+                      <span class="font-mono">{{ r.duration_sec }}s · {{ (r.started_cn || '').slice(11) }}</span>
+                    </div>
+                    <div class="text-[11px] text-navy-300 truncate mt-1">{{ r.current_activity }}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右侧：实时动作流黑匣子 -->
+              <div class="lg:col-span-2 bg-navy-800 rounded-xl border border-navy-700 p-4 flex flex-col max-h-[520px]">
+                <div v-if="!activeRunDetail" class="text-xs text-navy-400 py-20 text-center">
+                  点击左侧任一调度任务，查看它的实时命令、改文件与思考过程
+                </div>
+                <template v-else>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-navy-700">
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold text-white truncate">
+                        [{{ getPlatformName(activeRunDetail.platform) }}] {{ activeRunDetail.title }}
+                      </div>
+                      <div class="text-[11px] text-navy-400 font-mono mt-0.5">
+                        PID={{ activeRunDetail.pid || '-' }} · 开始于 {{ activeRunDetail.started_cn }} · 耗时 {{ activeRunDetail.duration_sec }}s · 事件 {{ activeRunDetail.total_events || 0 }} 条
+                      </div>
+                    </div>
+                    <button v-if="activeRunDetail.status === 'running'"
+                            @click="stopActiveRun(activeRunDetail.id)"
+                            class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">
+                      ⏹️ 紧急叫停进程
+                    </button>
+                  </div>
+                  <div class="flex-1 overflow-y-auto bg-navy-900 rounded-lg p-3 border border-navy-700 space-y-1.5 font-mono text-xs">
+                    <div v-for="(ev, idx) in (activeRunDetail.events || [])" :key="idx"
+                         :class="['leading-relaxed break-words',
+                                  ev.kind === 'error' ? 'text-red-400' :
+                                  ev.kind === 'cmd' ? 'text-amber-300' :
+                                  ev.kind === 'file' ? 'text-emerald-300' :
+                                  ev.kind === 'mcp' ? 'text-indigo-300' :
+                                  ev.kind === 'think' ? 'text-navy-400' :
+                                  ev.kind === 'reply' ? 'text-white font-sans' : 'text-sky-300']">
+                      <span class="text-navy-500 mr-2">[{{ (ev.time || '').slice(11) }}]</span>{{ ev.text }}
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- API Models Hub & Direct Runner Tab -->
+          <div v-if="activeTab === 'api_models'">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Left: Configured API Providers & One-click Presets -->
+              <div class="lg:col-span-5 space-y-4">
+                <div class="glass-card rounded-2xl p-4">
+                  <div class="flex items-center justify-between mb-3">
+                    <div>
+                      <h3 class="text-sm font-semibold text-white">⚡ 已接入的大模型 API ({{ apiProviders.length }})</h3>
+                      <p class="text-[11px] text-slate-400 mt-0.5">Key 仅存本地 data/ 目录（已被 .gitignore 屏蔽），界面自动脱敏</p>
+                    </div>
+                    <button @click="openApiProviderModal()" class="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-dark text-white text-xs font-medium transition-all">
+                      ＋ 自定义接入
+                    </button>
+                  </div>
+
+                  <div v-if="apiProviders.length === 0" class="text-center py-8 text-slate-400 text-xs bg-navy-900/50 rounded-xl border border-dashed border-white/10">
+                    尚未配置 API 接入点<br/>点击下方任意预设（DeepSeek / 豆包 / Kimi / Ollama 等）3 秒接入
+                  </div>
+                  <div v-else class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                    <div v-for="p in apiProviders" :key="p.id"
+                         @click="apiRunForm.provider_id = p.id"
+                         :class="['p-3 rounded-xl border cursor-pointer transition-all',
+                                  apiRunForm.provider_id === p.id ? 'bg-indigo-500/15 border-indigo-400/60' : 'bg-navy-900/75 border-white/[0.07] hover:border-white/20']">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span>{{ p.icon || '⚡' }}</span>
+                          <span class="w-2 h-2 rounded-full flex-shrink-0" :style="{ backgroundColor: p.color }"></span>
+                          <span class="text-sm font-semibold text-white truncate">{{ p.name }}</span>
+                        </div>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300 font-mono flex-shrink-0">{{ p.protocol }}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-400 font-mono truncate mt-1">{{ p.model }} · {{ p.has_key ? p.api_key_masked : '无 Key (本地/免密)' }}</div>
+                      <div v-if="apiTestResults[p.id]" class="text-[11px] mt-1.5">
+                        <span v-if="apiTestResults[p.id].ok" class="text-emerald-400">✅ 连通正常 ({{ apiTestResults[p.id].latency_ms }} ms)</span>
+                        <span v-else class="text-red-400">❌ {{ apiTestResults[p.id].error }}</span>
+                      </div>
+                      <div class="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-white/[0.05]" @click.stop>
+                        <button @click="testApiProvider(p.id)" :disabled="apiTestingId === p.id"
+                                class="px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-medium disabled:opacity-40">
+                          {{ apiTestingId === p.id ? '测试中...' : '🔌 测通' }}
+                        </button>
+                        <button @click="openApiProviderModal(p)" class="px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 text-[11px]">编辑</button>
+                        <button @click="deleteApiProvider(p)" class="px-2.5 py-1 rounded-md bg-red-500/15 hover:bg-red-500/25 text-red-300 text-[11px]">删除</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick Presets -->
+                <div class="glass-card rounded-2xl p-4">
+                  <div class="text-xs font-semibold text-indigo-300 mb-2.5">🚀 一键套用主流 API 预设（自动填好 Base URL）</div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button v-for="pre in apiPresets" :key="pre.id"
+                            @click="applyApiPreset(pre)"
+                            class="flex items-center gap-2 p-2.5 rounded-xl bg-navy-900/80 hover:bg-white/[0.08] border border-white/[0.07] hover:border-indigo-400/40 text-left transition-all">
+                      <span class="text-base">{{ pre.icon }}</span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium text-white truncate">{{ pre.name }}</div>
+                        <div class="text-[10px] text-slate-400 truncate">{{ pre.model }}</div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Context-aware API Workbench -->
+              <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 class="text-base font-semibold text-white">🧠 带项目共享上下文直连调用 API</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">把 API 额度直接并入 AI Nexus：自动注入项目记忆，产出结果一键沉淀回共享库</p>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                  <div>
+                    <label class="text-xs text-slate-400 mb-1 block">选择要调用的 API 模型</label>
+                    <select v-model="apiRunForm.provider_id" class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-xl px-3 py-2 outline-none focus:border-accent">
+                      <option value="">请先在左侧添加或选择 API...</option>
+                      <option v-for="p in apiProviders" :key="p.id" :value="p.id">{{ p.icon || '⚡' }} {{ p.name }} ({{ p.model }})</option>
+                    </select>
+                  </div>
+                  <div class="flex items-end pb-2">
+                    <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer select-none">
+                      <input type="checkbox" v-model="apiRunForm.include_briefing" class="w-4 h-4 accent-indigo-500" />
+                      <span>自动注入当前项目共享上下文与任务进度</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="text-xs text-slate-400 mb-1 block">输入任务指令或问题</label>
+                  <textarea v-model="apiRunForm.prompt" rows="4"
+                            placeholder="例如：结合当前项目架构和已有任务，帮我审查接口设计并给出 3 条最关键的优化建议..."
+                            class="w-full bg-navy-900/90 border border-white/10 text-sm text-white rounded-xl px-3.5 py-2.5 outline-none focus:border-accent resize-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 mb-4">
+                  <span class="text-[11px] text-slate-400">支持 OpenAI 兼容 / Anthropic / 本地 Ollama / 任意中转站</span>
+                  <button @click="runApiModel" :disabled="apiRunning || !apiRunForm.provider_id || !apiRunForm.prompt.trim()"
+                          class="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white text-sm font-medium shadow-lg shadow-indigo-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+                    {{ apiRunning ? '⏳ 正在调用模型...' : '🚀 立即调用 API' }}
+                  </button>
+                </div>
+
+                <!-- Result Area -->
+                <div v-if="apiRunResult" class="flex-1 flex flex-col bg-navy-900/80 rounded-xl border border-white/[0.08] p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-white/[0.07]">
+                    <div class="text-xs text-emerald-300 font-medium">
+                      ✅ {{ apiRunResult.provider_name }} · <span class="font-mono text-slate-300">{{ apiRunResult.model }}</span> · <span class="font-mono text-slate-400">{{ apiRunResult.latency_ms }} ms</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button @click="copyPrompt(apiRunResult.reply)" class="px-2.5 py-1 rounded-md bg-white/[0.07] hover:bg-white/[0.14] text-xs text-slate-200">📋 复制</button>
+                      <button @click="saveApiReplyToContext" class="px-2.5 py-1 rounded-md bg-indigo-500/20 hover:bg-indigo-500/30 text-xs text-indigo-200">🧠 存入上下文</button>
+                      <button @click="saveApiReplyToArtifact" class="px-2.5 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-xs text-emerald-200">📦 存为产物</button>
+                    </div>
+                  </div>
+                  <pre class="prompt-block text-xs sm:text-sm text-slate-200 leading-relaxed max-h-[360px] overflow-y-auto flex-1">{{ apiRunResult.reply }}</pre>
+                </div>
+                <div v-else class="flex-1 flex items-center justify-center bg-navy-900/40 rounded-xl border border-dashed border-white/[0.07] py-12 text-xs text-slate-500">
+                  调用结果将显示在这里，并可一键沉淀到当前项目的共享上下文或产物库
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </main>
+  </div>
+
+  <!-- Discover Local Real Projects Modal -->
+  <transition name="modal">
+    <div v-if="showDiscoverModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showDiscoverModal = false">
+      <div class="bg-navy-800 rounded-2xl border border-navy-700 p-6 w-[720px] max-w-[94vw] max-h-[85vh] flex flex-col shadow-2xl">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-lg font-semibold text-white">📥 从本机导入真实项目与 AI 历史</h3>
+          <button @click="showDiscoverModal = false" class="text-navy-400 hover:text-white">✕</button>
+        </div>
+        <p class="text-xs text-navy-400 mb-4">以下项目与对话直接扫描自你电脑上的 Cursor 工作区、本地 .docx/.md 规格文档与 Codex 会话记录，绝无虚假示例数据。</p>
+        <div v-if="!discoverData" class="text-navy-400 text-sm py-8 text-center">正在扫描本机 Cursor / Codex / 本地项目...</div>
+        <div v-else class="flex-1 overflow-y-auto space-y-4 pr-1">
+          <div>
+            <div class="text-xs font-semibold text-indigo-300 mb-2">📁 发现的本机真实项目与作品文档 ({{ (discoverData.projects || []).length }})</div>
+            <div v-for="(item, idx) in discoverData.projects" :key="idx" class="p-3 rounded-lg bg-navy-900 border border-navy-700 mb-2 flex items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-white truncate">{{ item.name }}</div>
+                <div class="text-xs text-navy-400 break-all mt-0.5">{{ item.docx_path || item.path }}</div>
+                <div v-if="item.docs && item.docs.length" class="text-[11px] text-emerald-400 mt-1">包含真实文档: {{ item.docs.join(', ') }}</div>
+              </div>
+              <button @click="importDiscoveredProject(item)" class="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-dark text-white text-xs font-medium flex-shrink-0">
+                一键导入
+              </button>
+            </div>
+          </div>
+          <div v-if="discoverData.cursor_threads && discoverData.cursor_threads.length">
+            <div class="text-xs font-semibold text-indigo-300 mb-2">💬 Cursor 本机最近真实对话记录 ({{ discoverData.cursor_threads.length }})</div>
+            <div v-for="th in discoverData.cursor_threads.slice(0, 6)" :key="th.id" class="p-2.5 rounded-lg bg-navy-900/70 border border-navy-700/70 mb-1.5 text-xs">
+              <div class="text-white font-medium">{{ th.title }} <span class="text-navy-500 font-normal">({{ th.user_count }} 轮提问 / {{ th.ai_count }} 条回复)</span></div>
+              <div class="text-navy-400 truncate mt-0.5">{{ th.last_ai }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-end mt-4 pt-3 border-t border-navy-700">
+          <button @click="showDiscoverModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white">关闭</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- Platform Manager Center Modal -->
+  <transition name="modal">
+    <div v-if="showPlatformModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm" @click.self="showPlatformModal = false">
+      <div class="modal-content bg-navy-800 rounded-2xl border border-navy-700 shadow-2xl w-[860px] max-w-[95vw] max-h-[88vh] flex flex-col p-6">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-lg font-semibold text-white">🧩 AI 应用端管理中心</h3>
+            <p class="text-xs text-navy-400 mt-0.5">自由组合你的所有 AI 工具与额度 —— 内置 18+ 主流应用端一键启用，也支持完全自定义新增任意新平台</p>
+          </div>
+          <button @click="showPlatformModal = false" class="text-navy-400 hover:text-white text-lg">✕</button>
+        </div>
+
+        <!-- Sub Tabs -->
+        <div class="flex items-center gap-2 border-b border-navy-700 pb-3 mb-4">
+          <button @click="platformModalTab = 'installed'"
+                  :class="['px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all',
+                           platformModalTab === 'installed' ? 'bg-accent text-white' : 'bg-navy-900 text-navy-300 hover:text-white']">
+            ✅ 已添加 ({{ platforms.length }})
+          </button>
+          <button @click="platformModalTab = 'catalog'"
+                  :class="['px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all',
+                           platformModalTab === 'catalog' ? 'bg-accent text-white' : 'bg-navy-900 text-navy-300 hover:text-white']">
+            🛍️ 内置 AI 应用市场 ({{ platformCatalog.length }})
+          </button>
+          <button @click="startCreateCustomPlatform()"
+                  :class="['px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all',
+                           platformModalTab === 'custom' ? 'bg-emerald-600 text-white' : 'bg-navy-900 text-emerald-300 hover:bg-navy-700']">
+            {{ editingPlatformId ? '✏️ 编辑应用端' : '➕ 自定义新应用端' }}
+          </button>
+        </div>
+
+        <!-- Tab 1: Installed Platforms -->
+        <div v-if="platformModalTab === 'installed'" class="flex-1 overflow-y-auto pr-1 space-y-2.5">
+          <div v-for="p in platforms" :key="p.id"
+               :class="['p-3.5 rounded-xl border transition-all flex items-start justify-between gap-4',
+                        p.enabled !== false ? 'bg-navy-900 border-navy-700' : 'bg-navy-900/40 border-navy-700/50 opacity-65']">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-base">{{ p.icon || '🤖' }}</span>
+                <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: p.color }"></span>
+                <span class="text-sm font-semibold text-white">{{ p.name }}</span>
+                <code class="text-[11px] px-1.5 py-0.5 rounded bg-navy-800 text-navy-400">{{ p.id }}</code>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">{{ platformCategoryLabel(p.category) }}</span>
+                <span v-if="p.mcp_support" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">🔌 支持 MCP</span>
+                <span v-else class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">📋 交接 Prompt 协同</span>
+              </div>
+              <p v-if="p.strength_note" class="text-xs text-navy-300 mt-1.5">{{ p.strength_note }}</p>
+              <div v-if="p.capabilities && p.capabilities.length" class="flex flex-wrap gap-1.5 mt-2">
+                <span v-for="cap in p.capabilities" :key="cap" class="text-[10px] px-2 py-0.5 rounded bg-navy-800 text-navy-300 border border-navy-700">{{ cap }}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button @click="togglePlatformEnabled(p)"
+                      :class="['px-2.5 py-1 rounded-lg text-xs font-medium transition-all',
+                               p.enabled !== false ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30' : 'bg-navy-700 text-navy-300 hover:bg-navy-600']">
+                {{ p.enabled !== false ? '已启用' : '已停用' }}
+              </button>
+              <button @click="startEditPlatform(p)" class="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 text-xs text-indigo-300 border border-navy-700">编辑</button>
+              <button @click="removePlatformById(p.id)" class="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-xs text-red-300">删除</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Built-in AI Platform Catalog -->
+        <div v-else-if="platformModalTab === 'catalog'" class="flex-1 flex flex-col min-h-0">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <button @click="catalogFilter = 'all'"
+                    :class="['px-2.5 py-1 rounded-md text-xs', catalogFilter === 'all' ? 'bg-indigo-500 text-white' : 'bg-navy-900 text-navy-300 hover:text-white']">
+              全部 ({{ platformCatalog.length }})
+            </button>
+            <button v-for="(label, key) in platformCategories" :key="key" v-show="key !== 'custom'"
+                    @click="catalogFilter = key"
+                    :class="['px-2.5 py-1 rounded-md text-xs', catalogFilter === key ? 'bg-indigo-500 text-white' : 'bg-navy-900 text-navy-300 hover:text-white']">
+              {{ label }}
+            </button>
+            <input v-model="catalogSearch" placeholder="🔍 搜索 豆包 / WorkBuddy / Claude / Windsurf..."
+                   class="ml-auto bg-navy-900 border border-navy-700 rounded-lg px-3 py-1 text-xs text-white outline-none focus:border-accent w-64" />
+          </div>
+          <div class="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3 pr-1">
+            <div v-for="item in filteredCatalog" :key="item.id"
+                 class="p-3.5 rounded-xl bg-navy-900 border border-navy-700 flex flex-col justify-between gap-2">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-base">{{ item.icon || '🤖' }}</span>
+                    <span class="w-2 h-2 rounded-full flex-shrink-0" :style="{ backgroundColor: item.color }"></span>
+                    <span class="text-sm font-semibold text-white truncate">{{ item.name }}</span>
+                  </div>
+                  <span v-if="item.mcp_support" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 flex-shrink-0">MCP</span>
+                  <span v-else class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 flex-shrink-0">交接</span>
+                </div>
+                <p class="text-xs text-navy-300 mt-1.5 leading-relaxed">{{ item.strength_note }}</p>
+                <div class="flex flex-wrap gap-1 mt-2">
+                  <span v-for="cap in item.capabilities" :key="cap" class="text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-navy-400">{{ cap }}</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-navy-800 mt-1">
+                <span class="text-[11px] text-navy-500">{{ platformCategoryLabel(item.category) }}</span>
+                <button v-if="!item.installed" @click="importPreset(item.id)"
+                        class="px-3 py-1 rounded-lg bg-accent hover:bg-accent-dark text-white text-xs font-medium transition-all">
+                  ＋ 一键添加
+                </button>
+                <span v-else class="text-xs text-emerald-400 font-medium">✅ 已在工作台</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Custom Add / Edit Platform -->
+        <div v-else class="flex-1 overflow-y-auto pr-1">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="text-xs text-navy-400 mb-1 block">平台唯一 ID（英文/数字/连字符）*</label>
+              <input v-model="platformForm.id" :disabled="!!editingPlatformId" placeholder="例如：workbuddy / doubao / my-local-llm"
+                     class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent disabled:opacity-50" />
+            </div>
+            <div>
+              <label class="text-xs text-navy-400 mb-1 block">显示名称 *</label>
+              <input v-model="platformForm.name" placeholder="例如：豆包 (Doubao) / WorkBuddy"
+                     class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label class="text-xs text-navy-400 mb-1 block">应用分类</label>
+              <select v-model="platformForm.category" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+                <option v-for="(label, key) in platformCategories" :key="key" :value="key">{{ label }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs text-navy-400 mb-1 block">图标 Emoji</label>
+              <input v-model="platformForm.icon" placeholder="🤖"
+                     class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+            </div>
+            <div>
+              <label class="text-xs text-navy-400 mb-1 block">主题标识色</label>
+              <div class="flex items-center gap-2">
+                <input type="color" v-model="platformForm.color" class="h-9 w-12 rounded bg-navy-900 border border-navy-700 cursor-pointer" />
+                <input v-model="platformForm.color" class="flex-1 bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 font-mono outline-none" />
+              </div>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="text-xs text-navy-400 mb-1 block">一句话专长定位（帮助团队/自己决定把什么活交给它）</label>
+            <input v-model="platformForm.strength_note" placeholder="例如：擅长日常高频问答、中文润色与多模态调研"
+                   class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+          </div>
+          <div class="mb-4">
+            <label class="text-xs text-navy-400 mb-1 block">能力标签（用逗号分隔）</label>
+            <input v-model="platformForm.capabilitiesText" placeholder="代码编写, 文档分析, 中文润色, 自动化"
+                   class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div>
+              <label class="text-xs text-navy-400 mb-1 block">官网 / 打开链接（可选）</label>
+              <input v-model="platformForm.url" placeholder="https://..."
+                     class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+            </div>
+            <div class="flex items-center gap-3 pt-5">
+              <input id="plat-mcp-chk" type="checkbox" v-model="platformForm.mcp_support" class="w-4 h-4 accent-indigo-500" />
+              <label for="plat-mcp-chk" class="text-xs text-navy-200 cursor-pointer">支持 MCP 协议直连（否则使用一键交接 Prompt 协同）</label>
+            </div>
+          </div>
+          <div class="flex justify-end gap-3">
+            <button @click="platformModalTab = 'installed'; editingPlatformId = ''" class="px-4 py-2 text-sm text-navy-400 hover:text-white">取消</button>
+            <button @click="saveCustomPlatform" :disabled="!platformForm.id || !platformForm.name"
+                    class="px-5 py-2 text-sm rounded-lg font-medium bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40">
+              {{ editingPlatformId ? '💾 保存修改' : '➕ 确认添加应用端' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- Install MCP Modal -->
+  <transition name="modal">
+    <div v-if="showInstallModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showInstallModal = false">
+      <div class="bg-navy-800 rounded-2xl border border-navy-700 p-6 w-[700px] max-w-[94vw] max-h-[88vh] flex flex-col shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-semibold text-white">🔌 一键接入各平台 (MCP)</h3>
+          <button @click="showInstallModal = false" class="text-navy-400 hover:text-white">✕</button>
+        </div>
+        <p class="text-xs text-navy-400 mb-3">自动检测并注册到已安装的 AI 客户端全局 MCP 配置（写入前<b>自动备份</b>原文件，不动其他配置，写入后需重启对应客户端）。其他任意支持 MCP 的工具（如 WorkBuddy、Cline、Roo Code）可直接复制下方通用配置片段。</p>
+        <div v-if="!installPreview" class="text-navy-400 text-sm py-4">检测中...</div>
+        <div v-else class="flex-1 overflow-y-auto pr-1 space-y-2">
+          <div v-for="(r, name) in installPreview.targets" :key="name" class="p-3 rounded-lg bg-navy-900 border border-navy-700 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-white font-medium">{{ r.label || name }}</span>
+              <span :class="{'text-emerald-400': r.action==='add'||r.action==='update'||r.action==='unchanged', 'text-navy-500': r.action==='skip', 'text-red-400': r.action==='error'}">
+                {{ ({add:'将新增', update:'将更新', unchanged: installed ? '✅ 已接入' : '已是最新', skip:'未检测到', error:'无法修改'})[r.action] }}
+              </span>
+            </div>
+            <div class="text-navy-500 break-all mt-1">{{ r.path }}</div>
+            <div v-if="r.note" class="text-amber-400 mt-1">{{ r.note }}</div>
+            <div v-if="r.backup" class="text-navy-500 mt-1">已备份原文件：{{ r.backup }}</div>
+          </div>
+
+          <!-- Generic MCP Snippet -->
+          <div v-if="installPreview.snippets" class="mt-4 pt-3 border-t border-navy-700">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-indigo-300">📋 通用 MCP 配置片段（适用于 WorkBuddy / Cline / Roo Code / 任意新客户端）</span>
+              <button @click="copyPrompt(installPreview.snippets.json)" class="px-2.5 py-1 rounded bg-accent/20 hover:bg-accent/30 text-accent text-xs font-medium">复制 JSON</button>
+            </div>
+            <pre class="bg-navy-900 border border-navy-700 rounded-lg p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto">{{ installPreview.snippets.json }}</pre>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-white/[0.08]">
+          <button v-if="info.app_dir" @click="copyPrompt(info.app_dir)" class="text-xs text-slate-400 hover:text-white underline truncate max-w-[260px]" :title="info.app_dir">
+            📍 复制本机程序路径
+          </button>
+          <div class="flex gap-3 ml-auto">
+            <button @click="showInstallModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white">关闭</button>
+            <button @click="applyInstall" :disabled="installing || installed" class="px-5 py-2 text-sm rounded-lg font-medium bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40">
+              {{ installed ? '已完成，请重启各平台' : (installing ? '写入中...' : '确认写入已检测平台') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <transition name="modal">
+    <div v-if="showNewProjectModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showNewProjectModal = false">
+      <div class="modal-content bg-navy-800 rounded-xl border border-navy-700 shadow-2xl w-full max-w-md p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-semibold text-white">➕ 新建项目</h3>
+          <button @click="showNewProjectModal = false" class="text-navy-400 hover:text-white transition-colors">✕</button>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">项目名称</label>
+          <input v-model="newProjectForm.name" placeholder="输入项目名称..." class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">项目描述</label>
+          <textarea v-model="newProjectForm.description" placeholder="简要描述项目..." rows="3"
+                    class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none"></textarea>
+        </div>
+        <div class="mb-5">
+          <label class="text-xs text-navy-400 mb-1 block">工作目录（推荐）</label>
+          <input v-model="newProjectForm.workspace_path" placeholder="项目所在文件夹，如 D:\projects\my-app"
+                 class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+          <p class="text-[11px] text-navy-500 mt-1">填了之后，Nexus 会立刻把项目信息写进该目录，Cursor / Codex / 反重力 打开它就能自动认识这个项目。</p>
+        </div>
+        <div class="flex justify-end gap-3">
+          <button @click="showNewProjectModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white transition-colors">取消</button>
+          <button @click="createProject" :disabled="!newProjectForm.name" :class="['px-5 py-2 text-sm rounded-lg font-medium transition-all', newProjectForm.name ? 'bg-accent hover:bg-accent-dark text-white' : 'bg-navy-700 text-navy-500 cursor-not-allowed']">创建</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- New Task Modal -->
+  <transition name="modal">
+    <div v-if="showNewTaskModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showNewTaskModal = false">
+      <div class="modal-content bg-navy-800 rounded-xl border border-navy-700 shadow-2xl w-full max-w-md p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-semibold text-white">➕ 新建任务</h3>
+          <button @click="showNewTaskModal = false" class="text-navy-400 hover:text-white transition-colors">✕</button>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">任务标题</label>
+          <input v-model="newTaskForm.title" placeholder="输入任务标题..." class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">任务描述</label>
+          <textarea v-model="newTaskForm.description" placeholder="详细描述任务..." rows="3"
+                    class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-4 mb-5">
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">分配平台</label>
+            <select v-model="newTaskForm.assigned_platform" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="">选择平台...</option>
+              <option v-for="p in platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">优先级</label>
+            <select v-model="newTaskForm.priority" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="low">低</option>
+              <option value="medium">中</option>
+              <option value="high">高</option>
+              <option value="urgent">紧急</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-3">
+          <button @click="showNewTaskModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white transition-colors">取消</button>
+          <button @click="createTask" :disabled="!newTaskForm.title" :class="['px-5 py-2 text-sm rounded-lg font-medium transition-all', newTaskForm.title ? 'bg-accent hover:bg-accent-dark text-white' : 'bg-navy-700 text-navy-500 cursor-not-allowed']">创建</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- Edit Task Modal -->
+  <transition name="modal">
+    <div v-if="showEditTaskModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showEditTaskModal = false">
+      <div class="modal-content bg-navy-800 rounded-xl border border-navy-700 shadow-2xl w-full max-w-lg p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-semibold text-white">📝 编辑任务</h3>
+          <button @click="showEditTaskModal = false" class="text-navy-400 hover:text-white transition-colors">✕</button>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">任务标题</label>
+          <input v-model="editTaskForm.title" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">任务描述</label>
+          <textarea v-model="editTaskForm.description" rows="3"
+                    class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-3 gap-4 mb-4">
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">状态</label>
+            <select v-model="editTaskForm.status" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="pending">待处理</option>
+              <option value="in_progress">进行中</option>
+              <option value="done">已完成</option>
+              <option value="blocked">已阻塞</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">分配平台</label>
+            <select v-model="editTaskForm.assigned_platform" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="">选择平台...</option>
+              <option v-for="p in platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">优先级</label>
+            <select v-model="editTaskForm.priority" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="low">低</option>
+              <option value="medium">中</option>
+              <option value="high">高</option>
+              <option value="urgent">紧急</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-5">
+          <label class="text-xs text-navy-400 mb-1 block">备注</label>
+          <textarea v-model="editTaskForm.notes" rows="2" placeholder="添加备注..."
+                    class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none"></textarea>
+        </div>
+        <div class="flex justify-between">
+          <button @click="deleteTask(editTaskForm.id)" class="px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 rounded-lg transition-all">🗑️ 删除</button>
+          <div class="flex gap-3">
+            <button @click="showEditTaskModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white transition-colors">取消</button>
+            <button @click="updateTask" class="px-5 py-2 bg-accent hover:bg-accent-dark text-white text-sm rounded-lg font-medium transition-all">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- New Context Modal -->
+  <transition name="modal">
+    <div v-if="showNewContextModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showNewContextModal = false">
+      <div class="modal-content bg-navy-800 rounded-xl border border-navy-700 shadow-2xl w-full max-w-md p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-semibold text-white">➕ 添加上下文</h3>
+          <button @click="showNewContextModal = false" class="text-navy-400 hover:text-white transition-colors">✕</button>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">键（Key）</label>
+          <input v-model="newContextForm.key" placeholder="例如：tech_stack" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">值（Value）</label>
+          <textarea v-model="newContextForm.value" placeholder="输入上下文内容..." rows="4"
+                    class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none"></textarea>
+        </div>
+        <div class="mb-5">
+          <label class="text-xs text-navy-400 mb-1 block">来源平台</label>
+          <select v-model="newContextForm.source_platform" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+            <option value="">选择平台...</option>
+            <option v-for="p in platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-3">
+          <button @click="showNewContextModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white transition-colors">取消</button>
+          <button @click="createContext" :disabled="!newContextForm.key || !newContextForm.value" :class="['px-5 py-2 text-sm rounded-lg font-medium transition-all', (newContextForm.key && newContextForm.value) ? 'bg-accent hover:bg-accent-dark text-white' : 'bg-navy-700 text-navy-500 cursor-not-allowed']">添加</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- New Artifact Modal -->
+  <transition name="modal">
+    <div v-if="showNewArtifactModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showNewArtifactModal = false">
+      <div class="modal-content bg-navy-800 rounded-xl border border-navy-700 shadow-2xl w-full max-w-lg p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-semibold text-white">📦 保存产物</h3>
+          <button @click="showNewArtifactModal = false" class="text-navy-400 hover:text-white transition-colors">✕</button>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-navy-400 mb-1 block">产物名称</label>
+          <input v-model="newArtifactForm.name" placeholder="例如：API 配置文件" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+        </div>
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">类型</label>
+            <select v-model="newArtifactForm.type" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="code">代码</option>
+              <option value="document">文档</option>
+              <option value="config">配置</option>
+              <option value="note">笔记</option>
+              <option value="data">数据</option>
+              <option value="other">其他</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-navy-400 mb-1 block">来源平台</label>
+            <select v-model="newArtifactForm.source_platform" class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="">选择平台...</option>
+              <option v-for="p in platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-5">
+          <label class="text-xs text-navy-400 mb-1 block">内容</label>
+          <textarea v-model="newArtifactForm.content" placeholder="粘贴产物内容..." rows="8"
+                    class="w-full bg-navy-900 border border-navy-700 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent resize-none font-mono text-xs"></textarea>
+        </div>
+        <div class="flex justify-end gap-3">
+          <button @click="showNewArtifactModal = false" class="px-4 py-2 text-sm text-navy-400 hover:text-white transition-colors">取消</button>
+          <button @click="createArtifact" :disabled="!newArtifactForm.name || !newArtifactForm.content" :class="['px-5 py-2 text-sm rounded-lg font-medium transition-all', (newArtifactForm.name && newArtifactForm.content) ? 'bg-accent hover:bg-accent-dark text-white' : 'bg-navy-700 text-navy-500 cursor-not-allowed']">保存</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- Add / Edit API Provider Modal -->
+  <transition name="modal">
+    <div v-if="showApiProviderModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm" @click.self="showApiProviderModal = false">
+      <div class="modal-content glass-card rounded-2xl w-full max-w-lg p-6 border border-white/10 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-semibold text-white">⚡ {{ editingApiProviderId ? '编辑大模型 API 接入' : '新增大模型 API 接入' }}</h3>
+          <button @click="showApiProviderModal = false" class="text-slate-400 hover:text-white">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div>
+            <label class="text-xs text-slate-400 mb-1 block">唯一 ID *</label>
+            <input v-model="apiProviderForm.id" :disabled="!!editingApiProviderId" placeholder="例如 deepseek-api"
+                   class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent disabled:opacity-50" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 mb-1 block">显示名称 *</label>
+            <input v-model="apiProviderForm.name" placeholder="例如 DeepSeek API"
+                   class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 mb-3">
+          <div class="col-span-2">
+            <label class="text-xs text-slate-400 mb-1 block">Base URL *</label>
+            <input v-model="apiProviderForm.base_url" placeholder="https://api.deepseek.com/v1"
+                   class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 mb-1 block">协议类型</label>
+            <select v-model="apiProviderForm.protocol" class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent">
+              <option value="openai">OpenAI 兼容</option>
+              <option value="anthropic">Anthropic</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div>
+            <label class="text-xs text-slate-400 mb-1 block">模型名称 (Model) *</label>
+            <input v-model="apiProviderForm.model" placeholder="deepseek-chat / glm-4-flash"
+                   class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 mb-1 block">API Key（编辑留空则保留原 Key）</label>
+            <input type="password" v-model="apiProviderForm.api_key" placeholder="sk-... (Ollama 本地可留空)"
+                   class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 font-mono outline-none focus:border-accent" />
+          </div>
+        </div>
+        <div class="mb-4">
+          <label class="text-xs text-slate-400 mb-1 block">备注 / 专长说明（可选）</label>
+          <input v-model="apiProviderForm.note" placeholder="例如：主力推理额度 / 免费备用额度"
+                 class="w-full bg-navy-900 border border-white/10 text-sm text-white rounded-lg px-3 py-2 outline-none focus:border-accent" />
+        </div>
+        <div class="flex justify-end gap-2.5">
+          <button @click="showApiProviderModal = false" class="px-4 py-2 rounded-lg text-xs text-slate-300 hover:text-white bg-white/[0.06]">取消</button>
+          <button @click="saveApiProvider" :disabled="!apiProviderForm.id || !apiProviderForm.name || !apiProviderForm.base_url || !apiProviderForm.model"
+                  class="px-5 py-2 rounded-lg text-xs font-medium bg-accent hover:bg-accent-dark text-white disabled:opacity-40">
+            💾 保存接入点
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- Custom Dark Glass Confirm Modal (replaces native window.confirm) -->
+  <transition name="modal">
+    <div v-if="confirmState.open" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm" @click.self="resolveConfirm(false)">
+      <div class="modal-content glass-card rounded-2xl w-full max-w-sm p-6 border border-white/10 shadow-2xl">
+        <h3 class="text-base font-semibold text-white mb-2">{{ confirmState.title }}</h3>
+        <p class="text-xs text-slate-300 leading-relaxed mb-5">{{ confirmState.message }}</p>
+        <div class="flex justify-end gap-2.5">
+          <button @click="resolveConfirm(false)" class="px-4 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] transition-all">取消</button>
+          <button @click="resolveConfirm(true)"
+                  :class="['px-4 py-2 rounded-lg text-xs font-medium text-white transition-all',
+                           confirmState.danger ? 'bg-red-600 hover:bg-red-500' : 'bg-accent hover:bg-accent-dark']">
+            {{ confirmState.confirmLabel }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- View Handoff Prompt Modal -->
+  <transition name="modal">
+    <div v-if="showHandoffPromptModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showHandoffPromptModal = false">
+      <div class="modal-content bg-navy-800 rounded-xl border border-navy-700 shadow-2xl w-full max-w-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-white">📝 交接提示词</h3>
+          <div class="flex items-center gap-3">
+            <button @click="copyPrompt(viewingPrompt)" class="px-3 py-1.5 bg-accent/20 hover:bg-accent/30 text-accent text-xs rounded-lg font-medium transition-all">📋 复制到剪贴板</button>
+            <button @click="showHandoffPromptModal = false" class="text-navy-400 hover:text-white transition-colors">✕</button>
+          </div>
+        </div>
+        <pre class="prompt-block bg-navy-900 rounded-lg p-4 text-sm text-emerald-300 border border-navy-700 leading-relaxed max-h-[60vh] overflow-y-auto">{{ viewingPrompt }}</pre>
+      </div>
+    </div>
+  </transition>
+</div>
+
+<script>
+window.addEventListener('error', function(e) {
+  var el = document.getElementById('app-boot-err');
+  if (el) { el.style.display = 'block'; el.textContent += 'JS Error: ' + (e.message || e) + '\n'; }
+});
+if (!window.Vue) {
+  var el = document.getElementById('app-boot-err');
+  if (el) { el.style.display = 'block'; el.textContent = 'Vue 3 CDN 加载失败，请检查网络或刷新重试。'; }
+}
+const { createApp, ref, reactive, computed, watch, nextTick, onMounted } = Vue;
+
+const app = createApp({
+  setup() {
+    // ==================== State ====================
+    const projects = ref([]);
+    const platforms = ref([]);
+    const selectedProjectId = ref(null);
+    const currentProject = ref({});
+    const projectTasks = ref([]);
+    const projectContexts = ref([]);
+    const projectHandoffs = ref([]);
+    const projectArtifacts = ref([]);
+    const loadingProjects = ref(false);
+    const activeTab = ref('overview');
+    const toasts = ref([]);
+
+    // Modals
+    const showNewProjectModal = ref(false);
+    const showNewTaskModal = ref(false);
+    const showEditTaskModal = ref(false);
+    const showNewContextModal = ref(false);
+    const showNewArtifactModal = ref(false);
+    const showHandoffPromptModal = ref(false);
+    const sidebarCollapsed = ref(false);
+    const draggingTaskId = ref('');
+    const dragOverCol = ref('');
+    const confirmState = reactive({ open: false, title: '', message: '', confirmLabel: '确认', danger: true });
+    let _confirmResolver = null;
+    function askConfirm(title, message, confirmLabel = '确认', danger = true) {
+      confirmState.title = title;
+      confirmState.message = message;
+      confirmState.confirmLabel = confirmLabel;
+      confirmState.danger = danger;
+      confirmState.open = true;
+      return new Promise(resolve => { _confirmResolver = resolve; });
+    }
+    function resolveConfirm(val) {
+      confirmState.open = false;
+      if (_confirmResolver) {
+        const fn = _confirmResolver;
+        _confirmResolver = null;
+        fn(val);
+      }
+    }
+    const showPlatformModal = ref(false);
+    const showApiProviderModal = ref(false);
+    const editingApiProviderId = ref('');
+    const apiProviders = ref([]);
+    const apiPresets = ref([]);
+    const apiTestingId = ref('');
+    const apiTestResults = reactive({});
+    const apiRunning = ref(false);
+    const apiRunResult = ref(null);
+    const apiRunForm = reactive({ provider_id: '', prompt: '', include_briefing: true });
+    const apiProviderForm = reactive({
+      id: '', name: '', base_url: '', model: '', api_key: '', protocol: 'openai', icon: '⚡', color: '#6366F1', note: '',
+    });
+    const platformModalTab = ref('installed');
+    const platformCatalog = ref([]);
+    const platformCategories = ref({
+      ide: 'IDE / 代码编辑器',
+      cli_agent: 'CLI / 自主智能体',
+      desktop_app: '桌面协同 / 办公应用',
+      web_chat: '网页对话 / 长文推理',
+      custom: '自定义平台',
+    });
+    const catalogFilter = ref('all');
+    const catalogSearch = ref('');
+    const editingPlatformId = ref('');
+    const platformForm = reactive({
+      id: '',
+      name: '',
+      category: 'custom',
+      icon: '🤖',
+      color: '#6366F1',
+      strength_note: '',
+      capabilitiesText: '',
+      mcp_support: false,
+      url: '',
+    });
+    const viewingPrompt = ref('');
+    const generatedPrompt = ref('');
+
+    // Filters
+    const taskFilterPlatform = ref('');
+    const taskFilterPriority = ref('');
+    const contextSearch = ref('');
+
+    // Edit project
+    const editingProjectName = ref(false);
+    const editingProjectDesc = ref(false);
+    const editNameValue = ref('');
+    const editDescValue = ref('');
+    const nameInput = ref(null);
+    const descInput = ref(null);
+
+    // Forms
+    const newProjectForm = reactive({ name: '', description: '', workspace_path: '' });
+    const info = ref({});
+    const showInstallModal = ref(false);
+    const installPreview = ref(null);
+    const installing = ref(false);
+    const installed = ref(false);
+    const wsInput = ref('');
+    const lastSync = ref(null);
+    const showDiscoverModal = ref(false);
+    const discoverData = ref(null);
+    const projectAuditLogs = ref([]);
+    const projectMcpCalls = ref([]);
+    const logSubTab = ref('audit');
+    const runnersStatus = ref({});
+    const projectRuns = ref([]);
+    const selectedRunId = ref(null);
+    const activeRunDetail = ref(null);
+    const showManualDispatch = ref(false);
+    const dispatchForm = reactive({ platform: 'codex', title: '', model: '', prompt: '' });
+    const spotChecking = ref(false);
+    const spotCheckResult = ref(null);
+    const cursorAuthUrl = ref('');
+    const newTaskForm = reactive({ title: '', description: '', assigned_platform: '', priority: 'medium' });
+    const editTaskForm = reactive({ id: null, title: '', description: '', status: '', assigned_platform: '', priority: '', notes: '' });
+    const newContextForm = reactive({ key: '', value: '', source_platform: '' });
+    const newArtifactForm = reactive({ name: '', content: '', type: 'code', source_platform: '' });
+    const handoffForm = reactive({ from_platform: '', to_platform: '', task_description: '', context_keys: [] });
+
+    // Tabs config
+    const tabs = [
+      { key: 'overview', icon: '📊', label: '概览' },
+      { key: 'monitor', icon: '🔴', label: '实时监控' },
+      { key: 'api_models', icon: '⚡', label: 'API 模型' },
+      { key: 'tasks', icon: '📋', label: '任务' },
+      { key: 'context', icon: '🧠', label: '上下文' },
+      { key: 'handoff', icon: '🔄', label: '交接' },
+      { key: 'artifacts', icon: '📦', label: '产物' },
+      { key: 'logs', icon: '📜', label: '日志' },
+    ];
+
+    const kanbanColumns = [
+      { key: 'pending', label: '待处理', color: '#94a3b8' },
+      { key: 'in_progress', label: '进行中', color: '#3b82f6' },
+      { key: 'done', label: '已完成', color: '#22c55e' },
+      { key: 'blocked', label: '已阻塞', color: '#ef4444' },
+    ];
+
+    // ==================== Toast ====================
+    let toastIdCounter = 0;
+    function showToast(message, type = 'success') {
+      const id = ++toastIdCounter;
+      toasts.value.push({ id, message, type });
+      setTimeout(() => {
+        toasts.value = toasts.value.filter(t => t.id !== id);
+      }, 3000);
+    }
+
+    // ==================== API Helpers ====================
+    async function api(path, options = {}, silent = false) {
+      try {
+        const res = await fetch(path, {
+          headers: { 'Content-Type': 'application/json', ...options.headers },
+          ...options,
+        });
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          let msg = text;
+          try { msg = JSON.parse(text).error || text; } catch (_) {}
+          throw new Error(msg || `HTTP ${res.status}`);
+        }
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) return res.json();
+        return res.text();
+      } catch (err) {
+        if (!silent) showToast(err.message || '请求失败', 'error');
+        throw err;
+      }
+    }
+
+    // ==================== Data Loading ====================
+    async function loadProjects(silent = false) {
+      if (!silent) loadingProjects.value = true;
+      try {
+        const r = await api('/api/projects', {}, silent);
+        projects.value = r.projects || r;
+        if (projects.value.length > 0 && !selectedProjectId.value) {
+          await selectProject(projects.value[0].id);
+        }
+      } catch (e) { if (!silent) projects.value = []; }
+      if (!silent) loadingProjects.value = false;
+    }
+
+    async function loadApiProviders() {
+      try {
+        const r = await api('/api/api-providers', {}, true);
+        apiProviders.value = r.providers || [];
+        apiPresets.value = r.presets || [];
+        if (!apiRunForm.provider_id && apiProviders.value.length > 0) {
+          apiRunForm.provider_id = apiProviders.value[0].id;
+        }
+      } catch (e) {}
+    }
+
+    function openApiProviderModal(existing = null) {
+      if (existing) {
+        editingApiProviderId.value = existing.id;
+        apiProviderForm.id = existing.id;
+        apiProviderForm.name = existing.name || '';
+        apiProviderForm.base_url = existing.base_url || '';
+        apiProviderForm.model = existing.model || '';
+        apiProviderForm.api_key = '';
+        apiProviderForm.protocol = existing.protocol || 'openai';
+        apiProviderForm.icon = existing.icon || '⚡';
+        apiProviderForm.color = existing.color || '#6366F1';
+        apiProviderForm.note = existing.note || '';
+      } else {
+        editingApiProviderId.value = '';
+        apiProviderForm.id = '';
+        apiProviderForm.name = '';
+        apiProviderForm.base_url = '';
+        apiProviderForm.model = '';
+        apiProviderForm.api_key = '';
+        apiProviderForm.protocol = 'openai';
+        apiProviderForm.icon = '⚡';
+        apiProviderForm.color = '#6366F1';
+        apiProviderForm.note = '';
+      }
+      showApiProviderModal.value = true;
+    }
+
+    function applyApiPreset(pre) {
+      editingApiProviderId.value = '';
+      apiProviderForm.id = pre.id;
+      apiProviderForm.name = pre.name;
+      apiProviderForm.base_url = pre.base_url;
+      apiProviderForm.model = pre.model;
+      apiProviderForm.api_key = '';
+      apiProviderForm.protocol = pre.protocol || 'openai';
+      apiProviderForm.icon = pre.icon || '⚡';
+      apiProviderForm.color = pre.color || '#6366F1';
+      apiProviderForm.note = pre.note || '';
+      showApiProviderModal.value = true;
+    }
+
+    async function saveApiProvider() {
+      try {
+        const r = await api('/api/api-providers', {
+          method: 'POST',
+          body: JSON.stringify({ ...apiProviderForm }),
+        });
+        showToast(`已保存 API 接入点：${(r.provider && r.provider.name) || apiProviderForm.name}`);
+        showApiProviderModal.value = false;
+        await loadApiProviders();
+        if (r.provider && r.provider.id) apiRunForm.provider_id = r.provider.id;
+      } catch (e) {}
+    }
+
+    async function deleteApiProvider(p) {
+      const ok = await askConfirm('删除 API 接入点', `确定要删除「${p.name}」吗？`, '确认删除', true);
+      if (!ok) return;
+      try {
+        await api(`/api/api-providers/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+        showToast('已删除 API 接入点');
+        if (apiRunForm.provider_id === p.id) apiRunForm.provider_id = '';
+        await loadApiProviders();
+      } catch (e) {}
+    }
+
+    async function testApiProvider(pid) {
+      apiTestingId.value = pid;
+      try {
+        const r = await api(`/api/api-providers/${encodeURIComponent(pid)}/test`, { method: 'POST' }, true);
+        apiTestResults[pid] = r;
+        if (r.ok) showToast(`连通成功 (${r.latency_ms} ms)`);
+        else showToast(r.error || '连通测试失败', 'error');
+      } catch (e) {
+        apiTestResults[pid] = { ok: false, error: e.message || '请求失败' };
+      }
+      apiTestingId.value = '';
+    }
+
+    async function runApiModel() {
+      if (!apiRunForm.provider_id || !apiRunForm.prompt.trim()) return;
+      apiRunning.value = true;
+      try {
+        apiRunResult.value = await api(`/api/api-providers/${encodeURIComponent(apiRunForm.provider_id)}/run`, {
+          method: 'POST',
+          body: JSON.stringify({
+            prompt: apiRunForm.prompt,
+            project_id: selectedProjectId.value || '',
+            include_briefing: apiRunForm.include_briefing,
+          }),
+        });
+        showToast(`API 响应完成 (${apiRunResult.value.latency_ms} ms)`);
+      } catch (e) {}
+      apiRunning.value = false;
+    }
+
+    async function saveApiReplyToContext() {
+      if (!selectedProjectId.value || !apiRunResult.value) return;
+      const key = `api_${apiRunResult.value.provider_id}_${new Date().toISOString().slice(11, 19).replace(/:/g, '')}`;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/contexts`, {
+          method: 'POST',
+          body: JSON.stringify({
+            key,
+            value: apiRunResult.value.reply,
+            source_platform: apiRunResult.value.provider_id,
+          }),
+        });
+        showToast(`已存入共享上下文：${key}`);
+        await loadProjectData(selectedProjectId.value, true);
+      } catch (e) {}
+    }
+
+    async function saveApiReplyToArtifact() {
+      if (!selectedProjectId.value || !apiRunResult.value) return;
+      const name = `${apiRunResult.value.provider_name} 输出 (${new Date().toLocaleTimeString()})`;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/artifacts`, {
+          method: 'POST',
+          body: JSON.stringify({
+            name,
+            type: 'note',
+            content: apiRunResult.value.reply,
+            source_platform: apiRunResult.value.provider_id,
+          }),
+        });
+        showToast('已保存为项目产物');
+        await loadProjectData(selectedProjectId.value, true);
+      } catch (e) {}
+    }
+
+    async function loadPlatforms() {
+      try {
+        const r = await api('/api/platforms');
+        platforms.value = r.platforms || r;
+        if (r.categories) platformCategories.value = r.categories;
+      } catch (e) { platforms.value = []; }
+    }
+
+    async function loadPlatformCatalog() {
+      try {
+        const r = await api('/api/platforms/catalog');
+        platformCatalog.value = r.catalog || [];
+        if (r.categories) platformCategories.value = r.categories;
+      } catch (e) { platformCatalog.value = []; }
+    }
+
+    const enabledPlatforms = computed(() => platforms.value.filter(p => p.enabled !== false));
+
+    const filteredCatalog = computed(() => {
+      const q = (catalogSearch.value || '').trim().toLowerCase();
+      return platformCatalog.value.filter(item => {
+        if (catalogFilter.value !== 'all' && item.category !== catalogFilter.value) return false;
+        if (!q) return true;
+        return (
+          (item.name || '').toLowerCase().includes(q) ||
+          (item.id || '').toLowerCase().includes(q) ||
+          (item.strength_note || '').toLowerCase().includes(q) ||
+          (item.capabilities || []).some(c => c.toLowerCase().includes(q))
+        );
+      });
+    });
+
+    function platformCategoryLabel(cat) {
+      return platformCategories.value[cat] || '自定义平台';
+    }
+
+    async function openPlatformManager(tab = 'installed') {
+      platformModalTab.value = tab;
+      editingPlatformId.value = '';
+      showPlatformModal.value = true;
+      await Promise.all([loadPlatforms(), loadPlatformCatalog()]);
+    }
+
+    async function importPreset(pid) {
+      try {
+        const r = await api(`/api/platforms/preset/${encodeURIComponent(pid)}`, { method: 'POST' });
+        showToast(`已添加应用端：${(r.platform && r.platform.name) || pid}`);
+        await Promise.all([loadPlatforms(), loadPlatformCatalog()]);
+      } catch (e) {}
+    }
+
+    function startCreateCustomPlatform() {
+      editingPlatformId.value = '';
+      platformForm.id = '';
+      platformForm.name = '';
+      platformForm.category = 'custom';
+      platformForm.icon = '🤖';
+      platformForm.color = '#6366F1';
+      platformForm.strength_note = '';
+      platformForm.capabilitiesText = '';
+      platformForm.mcp_support = false;
+      platformForm.url = '';
+      platformModalTab.value = 'custom';
+    }
+
+    function startEditPlatform(p) {
+      editingPlatformId.value = p.id;
+      platformForm.id = p.id;
+      platformForm.name = p.name || '';
+      platformForm.category = p.category || 'custom';
+      platformForm.icon = p.icon || '🤖';
+      platformForm.color = p.color || '#6366F1';
+      platformForm.strength_note = p.strength_note || '';
+      platformForm.capabilitiesText = (p.capabilities || []).join(', ');
+      platformForm.mcp_support = !!p.mcp_support;
+      platformForm.url = p.url || '';
+      platformModalTab.value = 'custom';
+    }
+
+    async function saveCustomPlatform() {
+      if (!platformForm.id.trim() || !platformForm.name.trim()) return;
+      const caps = (platformForm.capabilitiesText || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      const payload = {
+        id: platformForm.id.trim(),
+        name: platformForm.name.trim(),
+        category: platformForm.category,
+        type: platformForm.category === 'ide' ? 'code_editor' : platformForm.category === 'cli_agent' ? 'ai_agent' : platformForm.category === 'desktop_app' ? 'desktop_app' : 'ai_chat',
+        icon: platformForm.icon || '🤖',
+        color: platformForm.color || '#6366F1',
+        strength_note: platformForm.strength_note.trim(),
+        capabilities: caps,
+        mcp_support: !!platformForm.mcp_support,
+        url: platformForm.url.trim(),
+      };
+      try {
+        if (editingPlatformId.value) {
+          await api(`/api/platforms/${encodeURIComponent(editingPlatformId.value)}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+          showToast(`已更新应用端：${payload.name}`);
+        } else {
+          await api('/api/platforms', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          showToast(`已新增应用端：${payload.name}`);
+        }
+        editingPlatformId.value = '';
+        platformModalTab.value = 'installed';
+        await Promise.all([loadPlatforms(), loadPlatformCatalog()]);
+      } catch (e) {}
+    }
+
+    async function togglePlatformEnabled(p) {
+      try {
+        await api(`/api/platforms/${encodeURIComponent(p.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ enabled: p.enabled === false }),
+        });
+        await loadPlatforms();
+      } catch (e) {}
+    }
+
+    async function removePlatformById(pid) {
+      const ok = await askConfirm('移除 AI 应用端', `确定要移除「${getPlatformName(pid)}」吗？（内置应用端随时可从应用市场重新一键添加）`, '确认移除', true);
+      if (!ok) return;
+      try {
+        await api(`/api/platforms/${encodeURIComponent(pid)}`, { method: 'DELETE' });
+        showToast('已移除应用端');
+        await Promise.all([loadPlatforms(), loadPlatformCatalog()]);
+      } catch (e) {}
+    }
+
+    async function loadProjectData(id, silent = false) {
+      try {
+        const resp = await api(`/api/projects/${id}`, {}, silent);
+        const data = resp.project || resp;
+        currentProject.value = data;
+        if (!silent) wsInput.value = data.workspace_path || '';
+
+        const expTask = new Set(projectTasks.value.filter(t => t._expanded).map(t => t.id));
+        const expCtx = new Set(projectContexts.value.filter(c => c._expanded).map(c => c.key));
+        const expArt = new Set(projectArtifacts.value.filter(a => a._expanded).map(a => a.id));
+        const openHandoffs = new Map(projectHandoffs.value.filter(h => h._showPrompt).map(h => [h.id, h._prompt]));
+
+        projectTasks.value = (data.tasks_list || []).map(t => ({ ...t, _expanded: expTask.has(t.id) }));
+        projectContexts.value = (data.contexts_list || []).map(c => ({ ...c, _expanded: expCtx.has(c.key) }));
+        projectHandoffs.value = (data.handoffs_list || []).map(h => ({
+          ...h,
+          _showPrompt: openHandoffs.has(h.id),
+          _prompt: openHandoffs.get(h.id) || '',
+        }));
+        projectArtifacts.value = (data.artifacts_list || []).map(a => ({ ...a, _expanded: expArt.has(a.id) }));
+        await Promise.all([loadProjectLogs(id, silent), loadProjectRuns(id, silent)]);
+      } catch (e) {
+        if (!silent) {
+          currentProject.value = {};
+          projectTasks.value = [];
+          projectContexts.value = [];
+          projectHandoffs.value = [];
+          projectArtifacts.value = [];
+        }
+      }
+    }
+
+    async function selectProject(id) {
+      selectedProjectId.value = id;
+      activeTab.value = 'overview';
+      generatedPrompt.value = '';
+      lastSync.value = null;
+      await loadProjectData(id);
+    }
+
+    // ==================== Project CRUD ====================
+    async function createProject() {
+      if (!newProjectForm.name) return;
+      try {
+        const cr = await api('/api/projects', { method: 'POST', body: JSON.stringify({ name: newProjectForm.name, description: newProjectForm.description, workspace_path: newProjectForm.workspace_path }) });
+        if (cr.sync && cr.sync.files) showToast('项目已创建，并已写入工作目录，各平台打开该目录即可识别');
+        else if (cr.sync && cr.sync.error) showToast('项目已创建，但同步失败：' + cr.sync.error, 'error');
+        else showToast('项目已创建（未绑定工作目录，请在概览页绑定后各平台才能识别）');
+        showNewProjectModal.value = false;
+        newProjectForm.name = '';
+        newProjectForm.description = '';
+        newProjectForm.workspace_path = '';
+        await loadProjects();
+        const created = cr.project || cr;
+        if (created && created.id) {
+          await selectProject(created.id);
+        }
+      } catch (e) {}
+    }
+
+    async function deleteProject(id) {
+      const ok = await askConfirm('删除项目', '确定要删除此项目及其看板记录吗？此操作无法撤销。', '确认删除', true);
+      if (!ok) return;
+      try {
+        await api(`/api/projects/${id}`, { method: 'DELETE' });
+        showToast('项目已删除');
+        if (selectedProjectId.value === id) {
+          selectedProjectId.value = null;
+          currentProject.value = {};
+          projectTasks.value = [];
+          projectContexts.value = [];
+          projectHandoffs.value = [];
+          projectArtifacts.value = [];
+          wsInput.value = '';
+          lastSync.value = null;
+        }
+        await loadProjects();
+      } catch (e) {}
+    }
+
+    // Edit project name/desc
+    function startEditName() {
+      editNameValue.value = currentProject.value.name || '';
+      editingProjectName.value = true;
+      nextTick(() => { if (nameInput.value) nameInput.value.focus(); });
+    }
+    async function saveProjectName() {
+      editingProjectName.value = false;
+      if (editNameValue.value && editNameValue.value !== currentProject.value.name) {
+        try {
+          await api(`/api/projects/${selectedProjectId.value}`, { method: 'POST', body: JSON.stringify({ name: editNameValue.value, description: currentProject.value.description || '' }) });
+          currentProject.value.name = editNameValue.value;
+          await loadProjects();
+        } catch (e) {}
+      }
+    }
+    function startEditDesc() {
+      editDescValue.value = currentProject.value.description || '';
+      editingProjectDesc.value = true;
+      nextTick(() => { if (descInput.value) descInput.value.focus(); });
+    }
+    async function saveProjectDesc() {
+      editingProjectDesc.value = false;
+      if (editDescValue.value !== currentProject.value.description) {
+        try {
+          await api(`/api/projects/${selectedProjectId.value}`, { method: 'POST', body: JSON.stringify({ name: currentProject.value.name, description: editDescValue.value }) });
+          currentProject.value.description = editDescValue.value;
+        } catch (e) {}
+      }
+    }
+
+    // ==================== Task CRUD ====================
+    function openNewTaskModal() {
+      newTaskForm.title = '';
+      newTaskForm.description = '';
+      newTaskForm.assigned_platform = '';
+      newTaskForm.priority = 'medium';
+      showNewTaskModal.value = true;
+    }
+
+    async function createTask() {
+      if (!newTaskForm.title) return;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/tasks`, {
+          method: 'POST',
+          body: JSON.stringify({ title: newTaskForm.title, description: newTaskForm.description, assigned_platform: newTaskForm.assigned_platform, priority: newTaskForm.priority }),
+        });
+        showToast('任务创建成功');
+        showNewTaskModal.value = false;
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    function openEditTaskModal(task) {
+      Object.assign(editTaskForm, { id: task.id, title: task.title, description: task.description || '', status: task.status, assigned_platform: task.assigned_platform || '', priority: task.priority || 'medium', notes: task.notes || '' });
+      showEditTaskModal.value = true;
+    }
+
+    async function updateTask() {
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/tasks/${editTaskForm.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ title: editTaskForm.title, description: editTaskForm.description, status: editTaskForm.status, assigned_platform: editTaskForm.assigned_platform, priority: editTaskForm.priority, notes: editTaskForm.notes }),
+        });
+        showToast('任务已更新');
+        showEditTaskModal.value = false;
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    async function deleteTask(tid) {
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/tasks/${tid}`, { method: 'DELETE' });
+        showToast('任务已删除');
+        showEditTaskModal.value = false;
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    function filteredTasksByStatus(status) {
+      return projectTasks.value.filter(t => {
+        if (t.status !== status) return false;
+        if (taskFilterPlatform.value && t.assigned_platform !== taskFilterPlatform.value) return false;
+        if (taskFilterPriority.value && t.priority !== taskFilterPriority.value) return false;
+        return true;
+      });
+    }
+
+    // ==================== Context CRUD ====================
+    async function createContext() {
+      if (!newContextForm.key || !newContextForm.value) return;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/contexts`, {
+          method: 'POST',
+          body: JSON.stringify({ key: newContextForm.key, value: newContextForm.value, source_platform: newContextForm.source_platform }),
+        });
+        showToast('上下文已添加');
+        showNewContextModal.value = false;
+        newContextForm.key = '';
+        newContextForm.value = '';
+        newContextForm.source_platform = '';
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    async function deleteContext(key) {
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/contexts/${encodeURIComponent(key)}`, { method: 'DELETE' });
+        showToast('上下文已删除');
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    const filteredContexts = computed(() => {
+      if (!contextSearch.value) return projectContexts.value;
+      const q = contextSearch.value.toLowerCase();
+      return projectContexts.value.filter(c => c.key.toLowerCase().includes(q) || c.value.toLowerCase().includes(q));
+    });
+
+    // ==================== Handoff ====================
+    async function createHandoff() {
+      if (!handoffForm.from_platform || !handoffForm.to_platform || !handoffForm.task_description) return;
+      try {
+        const hr = await api(`/api/projects/${selectedProjectId.value}/handoffs`, {
+          method: 'POST',
+          body: JSON.stringify({ from_platform: handoffForm.from_platform, to_platform: handoffForm.to_platform, task_description: handoffForm.task_description, context_keys: handoffForm.context_keys }),
+        });
+        showToast('交接已创建');
+        generatedPrompt.value = hr.prompt || '';
+        handoffForm.from_platform = '';
+        handoffForm.to_platform = '';
+        handoffForm.task_description = '';
+        handoffForm.context_keys = [];
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    async function viewHandoffPrompt(h) {
+      if (h._showPrompt) {
+        h._showPrompt = false;
+        return;
+      }
+      try {
+        const res = await api(`/api/projects/${selectedProjectId.value}/handoffs/${h.id}/prompt`);
+        h._prompt = res.prompt || res;
+        h._showPrompt = true;
+      } catch (e) {}
+    }
+
+    async function updateHandoffStatus(h) {
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/handoffs/${h.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: h.status }),
+        });
+        showToast('交接状态已更新');
+      } catch (e) {}
+    }
+
+    async function copyPrompt(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('已复制到剪贴板');
+      } catch (e) {
+        showToast('复制失败', 'error');
+      }
+    }
+
+    // ==================== Artifacts ====================
+    async function createArtifact() {
+      if (!newArtifactForm.name || !newArtifactForm.content) return;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/artifacts`, {
+          method: 'POST',
+          body: JSON.stringify({ name: newArtifactForm.name, content: newArtifactForm.content, type: newArtifactForm.type, source_platform: newArtifactForm.source_platform, task_id: null }),
+        });
+        showToast('产物已保存');
+        showNewArtifactModal.value = false;
+        newArtifactForm.name = '';
+        newArtifactForm.content = '';
+        newArtifactForm.type = 'code';
+        newArtifactForm.source_platform = '';
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+
+    // ==================== Platform sync ====================
+    async function loadInfo() {
+      try { info.value = await api('/api/info'); } catch (e) {}
+    }
+    async function saveWorkspace() {
+      const id = selectedProjectId.value;
+      try {
+        await api(`/api/projects/${id}`, { method: 'PUT', body: JSON.stringify({ workspace_path: wsInput.value.trim() }) });
+        await syncNow();
+        await loadProjectData(id);
+      } catch (e) {}
+    }
+    async function syncNow() {
+      try {
+        lastSync.value = await api(`/api/projects/${selectedProjectId.value}/sync`, { method: 'POST' });
+        showToast('已同步到工作目录');
+      } catch (e) { lastSync.value = { error: e.message }; }
+    }
+    async function copyBriefing() {
+      try {
+        const r = await api(`/api/projects/${selectedProjectId.value}/briefing`);
+        await copyPrompt(r.briefing);
+      } catch (e) {}
+    }
+    async function openInstall() {
+      showInstallModal.value = true; installPreview.value = null; installed.value = false;
+      try { installPreview.value = await api('/api/install-mcp', { method: 'POST', body: JSON.stringify({ apply: false }) }); } catch (e) {}
+    }
+    async function applyInstall() {
+      installing.value = true;
+      try {
+        installPreview.value = await api('/api/install-mcp', { method: 'POST', body: JSON.stringify({ apply: true }) });
+        installed.value = true;
+        showToast('已接入，请重启 Cursor / Codex / 反重力 使其生效');
+      } catch (e) {}
+      installing.value = false;
+    }
+    async function openDiscover() {
+      showDiscoverModal.value = true;
+      discoverData.value = null;
+      try {
+        discoverData.value = await api('/api/discover');
+      } catch (e) {}
+    }
+    async function importDiscoveredProject(item) {
+      try {
+        const r = await api('/api/import-local', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: item.name,
+            path: item.path,
+            docx_path: item.docx_path || '',
+          }),
+        });
+        showDiscoverModal.value = false;
+        const ext = r.extract || {};
+        showToast(`已导入真实项目：${ext.contexts_imported || 0} 条上下文，${ext.tasks_imported || 0} 个任务`);
+        await loadProjects();
+        if (r.project && r.project.id) {
+          await selectProject(r.project.id);
+        }
+      } catch (e) {}
+    }
+    async function extractRealData() {
+      const id = selectedProjectId.value;
+      if (!id) return;
+      try {
+        const r = await api(`/api/projects/${id}/extract`, {
+          method: 'POST',
+          body: JSON.stringify({ workspace_path: wsInput.value.trim() }),
+        });
+        showToast(`已从真实目录/文档提取 ${r.contexts_imported || 0} 条上下文、${r.tasks_imported || 0} 个任务`);
+        await loadProjectData(id);
+      } catch (e) {}
+    }
+
+    async function loadProjectLogs(id, silent = false) {
+      try {
+        const expEv = new Set(projectAuditLogs.value.filter(e => e._expanded).map(e => e.id));
+        const r = await api(`/api/projects/${id}/logs?limit=100`, {}, silent);
+        projectAuditLogs.value = (r.audit_logs || []).map(e => ({ ...e, _expanded: expEv.has(e.id) }));
+        projectMcpCalls.value = r.mcp_calls || [];
+      } catch (e) {
+        if (!silent) {
+          projectAuditLogs.value = [];
+          projectMcpCalls.value = [];
+        }
+      }
+    }
+    async function restoreAudit(ev) {
+      const ok = await askConfirm('回滚历史快照', `确定将「${ev.target_label}」恢复到修改前的旧值吗？`, '确认恢复', false);
+      if (!ok) return;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/logs/${ev.id}/restore`, { method: 'POST' });
+        showToast('已成功恢复旧值，并已记录回滚日志');
+        await loadProjectData(selectedProjectId.value);
+      } catch (e) {}
+    }
+    async function copyWorklog() {
+      try {
+        const r = await api(`/api/projects/${selectedProjectId.value}/worklog`);
+        await copyPrompt(r.worklog);
+      } catch (e) {}
+    }
+
+    // ==================== Autopilot Monitor & Spot-Check ====================
+    async function loadRunnersStatus(silent = true) {
+      try {
+        const r = await api('/api/runners/status', {}, silent);
+        runnersStatus.value = r.runners || {};
+      } catch (e) {}
+    }
+    async function loginCursorCli() {
+      try {
+        const r = await api('/api/runners/cursor-login', { method: 'POST' });
+        if (r.auth_url) {
+          cursorAuthUrl.value = r.auth_url;
+          window.open(r.auth_url, '_blank');
+        }
+        showToast(r.message || '请在打开的浏览器窗口中授权登录');
+        let tries = 0;
+        const timer = setInterval(async () => {
+          tries++;
+          await loadRunnersStatus(true);
+          if ((runnersStatus.value.cursor && runnersStatus.value.cursor.logged_in) || tries >= 25) {
+            clearInterval(timer);
+            if (runnersStatus.value.cursor && runnersStatus.value.cursor.logged_in) {
+              cursorAuthUrl.value = '';
+              showToast('🎉 Cursor CLI 已成功登录就绪！');
+            }
+          }
+        }, 3000);
+      } catch (e) {}
+    }
+    function activeRunByPlatform(plat) {
+      return projectRuns.value.find(r => r.platform === plat && r.status === 'running') || null;
+    }
+    async function loadProjectRuns(id, silent = true) {
+      if (!id) return;
+      try {
+        const r = await api(`/api/projects/${id}/runs?limit=30`, {}, silent);
+        projectRuns.value = r.runs || [];
+        const runningOne = projectRuns.value.find(x => x.status === 'running');
+        if (runningOne && (!selectedRunId.value || (activeRunDetail.value && activeRunDetail.value.status !== 'running'))) {
+          selectedRunId.value = runningOne.id;
+        } else if (!selectedRunId.value && projectRuns.value.length > 0) {
+          selectedRunId.value = projectRuns.value[0].id;
+        }
+        if (selectedRunId.value) {
+          await selectRun(selectedRunId.value, true);
+        }
+      } catch (e) {}
+    }
+    async function selectRun(runId, silent = false) {
+      selectedRunId.value = runId;
+      try {
+        const r = await api(`/api/runs/${runId}?tail=200`, {}, silent);
+        activeRunDetail.value = r.run || null;
+      } catch (e) {}
+    }
+    async function stopActiveRun(runId) {
+      const ok = await askConfirm('紧急叫停进程', '确定立即强制终止该后台 AI 进程吗？', '立即终止', true);
+      if (!ok) return;
+      try {
+        await api(`/api/runs/${runId}/stop`, { method: 'POST' });
+        showToast('已发送强制终止指令');
+        await loadProjectRuns(selectedProjectId.value, true);
+      } catch (e) {}
+    }
+    async function submitManualDispatch() {
+      if (!dispatchForm.prompt || !selectedProjectId.value) return;
+      try {
+        const r = await api(`/api/projects/${selectedProjectId.value}/runs`, {
+          method: 'POST',
+          body: JSON.stringify({
+            platform: dispatchForm.platform,
+            title: dispatchForm.title,
+            model: dispatchForm.model,
+            prompt: dispatchForm.prompt,
+            dispatched_by: 'web',
+          }),
+        });
+        showToast('已在后台无头拉起执行');
+        dispatchForm.prompt = '';
+        dispatchForm.title = '';
+        if (r.run && r.run.id) selectedRunId.value = r.run.id;
+        await loadProjectRuns(selectedProjectId.value, true);
+      } catch (e) {}
+    }
+    async function triggerSpotCheck(kind) {
+      if (!selectedProjectId.value) return;
+      spotChecking.value = true;
+      try {
+        spotCheckResult.value = await api(`/api/projects/${selectedProjectId.value}/spot-check`, {
+          method: 'POST',
+          body: JSON.stringify({ check_kind: kind }),
+        });
+      } catch (e) {}
+      spotChecking.value = false;
+    }
+
+    // ==================== Helpers ====================
+    function getPlatformColor(id) {
+      const p = platforms.value.find(pl => pl.id === id);
+      return p ? p.color : '#94a3b8';
+    }
+
+    function getPlatformIcon(id) {
+      const p = platforms.value.find(pl => pl.id === id);
+      return (p && p.icon) ? p.icon : '🤖';
+    }
+
+    function getPlatformStrength(id) {
+      if (!id) return '';
+      const p = platforms.value.find(pl => pl.id === id);
+      return (p && p.strength_note) ? p.strength_note : '';
+    }
+
+    function swapHandoffPlatforms() {
+      const tmp = handoffForm.from_platform;
+      handoffForm.from_platform = handoffForm.to_platform;
+      handoffForm.to_platform = tmp;
+    }
+
+    function onDragTaskStart(task) {
+      draggingTaskId.value = task.id;
+    }
+
+    function onDragLeaveCol(colKey) {
+      if (dragOverCol.value === colKey) dragOverCol.value = '';
+    }
+
+    async function onDropTask(targetStatus) {
+      const tid = draggingTaskId.value;
+      draggingTaskId.value = '';
+      dragOverCol.value = '';
+      if (!tid || !selectedProjectId.value) return;
+      const task = projectTasks.value.find(t => t.id === tid);
+      if (!task || task.status === targetStatus) return;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/tasks/${tid}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: targetStatus }),
+        });
+        const names = { pending: '待处理', in_progress: '进行中', done: '已完成', blocked: '已阻塞' };
+        showToast(`已拖拽至「${names[targetStatus] || targetStatus}」`);
+        await loadProjectData(selectedProjectId.value, true);
+      } catch (e) {}
+    }
+
+    function downloadArtifact(art) {
+      const blob = new Blob([art.content || ''], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (art.name || 'artifact').replace(/[\\/:*?"<>|]/g, '_') + (art.name && art.name.includes('.') ? '' : '.txt');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已开始下载产物');
+    }
+
+    async function quickMoveTask(task, delta) {
+      const order = ['pending', 'in_progress', 'done'];
+      const idx = order.indexOf(task.status);
+      if (idx === -1) return;
+      const next = order[idx + delta];
+      if (!next) return;
+      try {
+        await api(`/api/projects/${selectedProjectId.value}/tasks/${task.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: next }),
+        });
+        showToast(`已移动至「${next === 'pending' ? '待处理' : next === 'in_progress' ? '进行中' : '已完成'}」`);
+        await loadProjectData(selectedProjectId.value, true);
+      } catch (e) {}
+    }
+
+    const completionPercent = computed(() => {
+      if (!projectTasks.value.length) return 0;
+      const done = projectTasks.value.filter(t => t.status === 'done').length;
+      return Math.round((done / projectTasks.value.length) * 100);
+    });
+
+    const hasRunningWorker = computed(() => projectRuns.value.some(x => x.status === 'running'));
+
+    function tabCount(key) {
+      if (key === 'api_models') return apiProviders.value.length;
+      if (key === 'tasks') return projectTasks.value.length;
+      if (key === 'context') return projectContexts.value.length;
+      if (key === 'handoff') return projectHandoffs.value.length;
+      if (key === 'artifacts') return projectArtifacts.value.length;
+      if (key === 'logs') return projectAuditLogs.value.length;
+      return null;
+    }
+
+    function getPlatformName(id) {
+      if (id === 'web') return '网页端';
+      if (id === 'system' || id === 'mcp-client') return '系统/MCP';
+      const p = platforms.value.find(pl => pl.id === id);
+      return p ? p.name : id || '未知';
+    }
+
+    function priorityClass(priority) {
+      const map = {
+        urgent: 'bg-red-500/20 text-red-400',
+        high: 'bg-orange-500/20 text-orange-400',
+        medium: 'bg-blue-500/20 text-blue-400',
+        low: 'bg-gray-500/20 text-gray-400',
+      };
+      return map[priority] || map.medium;
+    }
+
+    function priorityLabel(priority) {
+      const map = { urgent: '紧急', high: '高', medium: '中', low: '低' };
+      return map[priority] || priority;
+    }
+
+    function handoffStatusClass(status) {
+      const map = {
+        pending: 'bg-yellow-500/20 text-yellow-400',
+        accepted: 'bg-indigo-500/20 text-indigo-400',
+        in_progress: 'bg-blue-500/20 text-blue-400',
+        completed: 'bg-emerald-500/20 text-emerald-400',
+      };
+      return map[status] || map.pending;
+    }
+
+    function handoffStatusLabel(status) {
+      const map = { pending: '待处理', accepted: '已接收', in_progress: '进行中', completed: '已完成' };
+      return map[status] || status;
+    }
+
+    function artifactTypeIcon(type) {
+      const map = { code: '💻', document: '📄', config: '⚙️', note: '🗒️', data: '📊', other: '📎' };
+      return map[type] || '📎';
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return ts;
+      const now = new Date();
+      const diff = (now - d) / 1000;
+      if (diff < 60) return '刚刚';
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+      if (diff < 604800) return `${Math.floor(diff / 86400)} 天前`;
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // Recent activity: prefer real append-only audit logs, fallback to entity timestamps
+    const recentActivity = computed(() => {
+      if (projectAuditLogs.value.length > 0) {
+        return projectAuditLogs.value.slice(0, 10).map(ev => ({
+          id: ev.id,
+          type: ev.action,
+          icon: ev.action.startsWith('task') ? '📋' : ev.action.startsWith('context') ? '🧠' : ev.action.startsWith('handoff') ? '🔄' : ev.action.startsWith('audit.rollback') ? '⏪' : '🛡️',
+          title: `[${getPlatformName(ev.actor)}] ${ev.summary}`,
+          time: ev.timestamp,
+        }));
+      }
+      const items = [];
+      for (const t of projectTasks.value) {
+        items.push({ id: t.id, type: 'task', icon: '📋', title: `任务: ${t.title}`, time: t.updated_at || t.created_at });
+      }
+      for (const h of projectHandoffs.value) {
+        items.push({ id: h.id, type: 'handoff', icon: '🔄', title: `交接: ${getPlatformName(h.from_platform)} → ${getPlatformName(h.to_platform)}`, time: h.created_at });
+      }
+      for (const c of projectContexts.value) {
+        items.push({ id: c.key, type: 'context', icon: '🧠', title: `上下文: ${c.key}`, time: c.updated_at });
+      }
+      items.sort((a, b) => {
+        const ta = a.time ? new Date(a.time).getTime() : 0;
+        const tb = b.time ? new Date(b.time).getTime() : 0;
+        return tb - ta;
+      });
+      return items.slice(0, 10);
+    });
+
+    // Platform distribution
+    const platformDistribution = computed(() => {
+      const counts = {};
+      for (const t of projectTasks.value) {
+        const p = t.assigned_platform || '未分配';
+        counts[p] = (counts[p] || 0) + 1;
+      }
+      const total = projectTasks.value.length || 1;
+      return Object.entries(counts).map(([platform, count]) => ({
+        platform: getPlatformName(platform),
+        count,
+        percent: Math.round((count / total) * 100),
+        color: getPlatformColor(platform),
+      })).sort((a, b) => b.count - a.count);
+    });
+
+    // ==================== Init & Auto-Refresh ====================
+    function isEditingOrModalOpen() {
+      return editingProjectName.value || editingProjectDesc.value ||
+        showNewProjectModal.value || showNewTaskModal.value || showEditTaskModal.value ||
+        showNewContextModal.value || showNewArtifactModal.value || showHandoffPromptModal.value ||
+        showInstallModal.value || showDiscoverModal.value || showPlatformModal.value || showApiProviderModal.value;
+    }
+
+    async function refreshActiveSilently() {
+      if (document.hidden || isEditingOrModalOpen()) return;
+      await loadProjects(true);
+      if (selectedProjectId.value) {
+        await loadProjectData(selectedProjectId.value, true);
+      }
+    }
+
+    onMounted(async () => {
+      await Promise.all([loadProjects(), loadPlatforms(), loadApiProviders(), loadInfo(), loadRunnersStatus(true)]);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (confirmState.open) { resolveConfirm(false); return; }
+          showNewProjectModal.value = false;
+          showNewTaskModal.value = false;
+          showEditTaskModal.value = false;
+          showNewContextModal.value = false;
+          showNewArtifactModal.value = false;
+          showHandoffPromptModal.value = false;
+          showInstallModal.value = false;
+          showDiscoverModal.value = false;
+          showPlatformModal.value = false;
+          showApiProviderModal.value = false;
+        }
+      });
+      window.addEventListener('focus', () => { refreshActiveSilently(); loadRunnersStatus(true); });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) { refreshActiveSilently(); loadRunnersStatus(true); }
+      });
+      setInterval(refreshActiveSilently, 5000);
+      setInterval(() => {
+        if (document.hidden || isEditingOrModalOpen() || !selectedProjectId.value) return;
+        const hasRunning = projectRuns.value.some(x => x.status === 'running');
+        if (hasRunning || activeTab.value === 'monitor') {
+          loadProjectRuns(selectedProjectId.value, true);
+        }
+      }, 1500);
+    });
+
+    return {
+      projects, platforms, selectedProjectId, currentProject, projectTasks, projectContexts, projectHandoffs, projectArtifacts,
+      loadingProjects, activeTab, tabs, toasts, kanbanColumns,
+      showNewProjectModal, showNewTaskModal, showEditTaskModal, showNewContextModal, showNewArtifactModal, showHandoffPromptModal,
+      viewingPrompt, generatedPrompt,
+      taskFilterPlatform, taskFilterPriority, contextSearch,
+      editingProjectName, editingProjectDesc, editNameValue, editDescValue, nameInput, descInput,
+      newProjectForm, newTaskForm, editTaskForm, newContextForm, newArtifactForm, handoffForm,
+      selectProject, createProject, deleteProject, startEditName, saveProjectName, startEditDesc, saveProjectDesc,
+      openNewTaskModal, createTask, openEditTaskModal, updateTask, deleteTask, filteredTasksByStatus,
+      createContext, deleteContext, filteredContexts,
+      createHandoff, viewHandoffPrompt, updateHandoffStatus, copyPrompt,
+      createArtifact,
+      getPlatformColor, getPlatformName, priorityClass, priorityLabel, handoffStatusClass, handoffStatusLabel, artifactTypeIcon,
+      formatTime, recentActivity, platformDistribution,
+      info, showInstallModal, installPreview, installing, installed, wsInput, lastSync,
+      showDiscoverModal, discoverData,
+      projectAuditLogs, projectMcpCalls, logSubTab,
+      runnersStatus, projectRuns, selectedRunId, activeRunDetail, showManualDispatch, dispatchForm, spotChecking, spotCheckResult, cursorAuthUrl,
+      loadInfo, saveWorkspace, syncNow, copyBriefing, openInstall, applyInstall,
+      openDiscover, importDiscoveredProject, extractRealData,
+      loadProjectLogs, restoreAudit, copyWorklog,
+      loadRunnersStatus, loginCursorCli, activeRunByPlatform, loadProjectRuns, selectRun, stopActiveRun, submitManualDispatch, triggerSpotCheck,
+      showPlatformModal, platformModalTab, platformCatalog, platformCategories, catalogFilter, catalogSearch,
+      editingPlatformId, platformForm, enabledPlatforms, filteredCatalog, platformCategoryLabel,
+      openPlatformManager, importPreset, startCreateCustomPlatform, startEditPlatform, saveCustomPlatform,
+      togglePlatformEnabled, removePlatformById,
+      getPlatformIcon, getPlatformStrength, swapHandoffPlatforms, quickMoveTask,
+      completionPercent, hasRunningWorker, tabCount,
+      sidebarCollapsed, draggingTaskId, dragOverCol, onDragTaskStart, onDragLeaveCol, onDropTask, downloadArtifact,
+      confirmState, askConfirm, resolveConfirm,
+      showApiProviderModal, editingApiProviderId, apiProviders, apiPresets, apiTestingId, apiTestResults,
+      apiRunning, apiRunResult, apiRunForm, apiProviderForm,
+      loadApiProviders, openApiProviderModal, applyApiPreset, saveApiProvider, deleteApiProvider,
+      testApiProvider, runApiModel, saveApiReplyToContext, saveApiReplyToArtifact,
+    };
+  },
+});
+
+app.mount('#app');
+</script>
+</body>
+</html>

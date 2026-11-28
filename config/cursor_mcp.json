@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "ai-nexus": {
+      "command": "python",
+      "args": [
+        "<YOUR_PATH_TO_AI_NEXUS>/run.py",
+        "--mcp",
+        "--data-dir",
+        "<YOUR_PATH_TO_AI_NEXUS>/data"
+      ]
+    }
+  }
+}
